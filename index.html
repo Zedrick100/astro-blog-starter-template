@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InkSight – AI Marking for Physical Exercise Books</title>
+    <meta name="description" content="InkSight helps teachers mark handwritten assignments in physical books faster while giving students better feedback. Built for Kenyan schools." />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        /* ========== ROOT VARIABLES ========== */
+        :root {
+            --deep-green: #0f2e24;
+            --mid-green: #1a4636;
+            --gold: #d4a017;
+            --soft-gold: #e8c547;
+            --cream: #f7f4ec;
+            --light-cream: #faf8f3;
+            --text-dark: #1a2e26;
+            --muted: #6b7c72;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--deep-green);
+            color: var(--cream);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        h1, h2, h3 { font-family: 'Cormorant Garamond', serif; font-weight: 600; }
+
+        /* ===== BUTTONS ===== */
+        .btn-primary {
+            background: var(--gold);
+            color: var(--deep-green);
+            padding: 0.7rem 1.5rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-decoration: none;
+            transition: all 0.25s ease;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn-primary:hover { background: var(--soft-gold); transform: translateY(-2px); }
+        .btn-secondary {
+            background: transparent;
+            color: var(--cream);
+            padding: 0.7rem 1.5rem;
+            border-radius: 6px;
+            font-weight: 500;
+            font-size: 0.9rem;
+            text-decoration: none;
+            border: 1px solid rgba(247,244,236,0.3);
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn-secondary:hover { border-color: var(--gold); color: var(--gold); }
+        .btn-ghost {
+            background: transparent;
+            color: var(--text-dark);
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            font-weight: 500;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-ghost:hover { background: rgba(0,0,0,0.05); }
+        .btn-sm {
+            padding: 0.3rem 0.8rem;
+            font-size: 0.75rem;
+        }
+        .btn-success {
+            background: #4ade80;
+            color: var(--deep-green);
+            padding: 0.7rem 1.5rem;
+            border-radius: 6px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.25s ease;
+        }
+        .btn-success:hover { background: #22c55e; transform: translateY(-2px); }
+
+        /* ===== PUBLIC NAVBAR ===== */
+        .navbar-public {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(15, 46, 36, 0.92);
+            backdrop-filter: blur(16px);
+            padding: 0.8rem 6%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .navbar-public .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--cream);
+            cursor: pointer;
+        }
+        .navbar-public .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: var(--gold);
+            color: var(--deep-green);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .nav-links-public {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        .nav-links-public a {
+            color: rgba(247,244,236,0.7);
+            text-decoration: none;
+            font-size: 0.85rem;
+            transition: color 0.2s;
+            cursor: pointer;
+        }
+        .nav-links-public a:hover { color: var(--cream); }
+        .nav-links-public .btn-primary { padding: 0.4rem 1.2rem; font-size: 0.8rem; }
+        .nav-links-public .btn-secondary { padding: 0.4rem 1.2rem; font-size: 0.8rem; border-color: rgba(247,244,236,0.2); }
+
+        /* ===== APP NAVBAR ===== */
+        .navbar-app {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: white;
+            padding: 0.6rem 6%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+        }
+        .navbar-app .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--deep-green);
+            cursor: pointer;
+        }
+        .navbar-app .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: var(--gold);
+            color: var(--deep-green);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .nav-app-links {
+            display: flex;
+            align-items: center;
+            gap: 1.8rem;
+        }
+        .nav-app-links a {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.85rem;
+            transition: color 0.2s;
+            cursor: pointer;
+            padding: 0.3rem 0.2rem;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-app-links a:hover { color: var(--text-dark); }
+        .nav-app-links a.active {
+            color: var(--deep-green);
+            border-bottom-color: var(--gold);
+        }
+        .nav-app-right {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+        }
+        .nav-app-right .user-info {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-dark);
+        }
+        .nav-app-right .user-info .avatar {
+            width: 32px;
+            height: 32px;
+            background: var(--deep-green);
+            color: var(--gold);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .nav-app-right .btn-ghost { color: var(--muted); }
+        .nav-app-right .btn-ghost:hover { color: var(--text-dark); }
+
+        /* ===== PAGE SECTIONS ===== */
+        .page-section { display: none; animation: fadeUp 0.5s ease forwards; }
+        .page-section.active { display: block; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ===== HERO ===== */
+        .hero {
+            min-height: 100vh;
+            background: linear-gradient(160deg, #0f2e24 0%, #163d2e 50%, #0f2e24 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 6rem 6% 3rem;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(rgba(212,160,23,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(212,160,23,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+        }
+        .hero-content { max-width: 720px; position: relative; z-index: 5; }
+        .label { color: var(--gold); font-size: 0.85rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1.2rem; font-weight: 500; }
+        .pilot-banner {
+            background: linear-gradient(135deg, var(--gold), #b8860b);
+            color: var(--deep-green);
+            padding: 0.6rem 1.5rem;
+            border-radius: 100px;
+            display: inline-block;
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-bottom: 1.5rem;
+        }
+        .pilot-banner span { background: var(--deep-green); color: var(--gold); padding: 0.1rem 0.8rem; border-radius: 100px; margin-left: 0.5rem; font-size: 0.7rem; }
+        .hero h1 { font-size: clamp(3.2rem, 7vw, 5.2rem); line-height: 1.05; margin-bottom: 0.3rem; color: var(--cream); }
+        .hero h1 span { color: var(--gold); font-style: italic; display: block; }
+        .hero-desc { font-size: 1.15rem; color: rgba(247,244,236,0.85); max-width: 540px; margin: 1.5rem 0 2.5rem; font-weight: 300; line-height: 1.7; }
+        .stats { display: flex; gap: 2.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .stat-number { font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; color: var(--gold); font-weight: 600; line-height: 1.1; }
+        .stat-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: rgba(247,244,236,0.55); margin-top: 0.3rem; }
+        .trust-badge { display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(212,160,23,0.12); padding: 0.4rem 1.2rem; border-radius: 100px; font-size: 0.75rem; color: var(--gold); letter-spacing: 0.5px; margin-top: 1.5rem; }
+        .trust-badge .dot { width: 6px; height: 6px; background: #4ade80; border-radius: 50%; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        .cta-group { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 2rem; }
+        .cta-group .btn-primary,
+        .cta-group .btn-secondary { flex: 1; min-width: 180px; justify-content: center; }
+        .quote { position: absolute; bottom: 2.5rem; left: 6%; font-style: italic; font-size: 0.95rem; color: rgba(247,244,236,0.45); font-family: 'Cormorant Garamond', serif; }
+
+        /* ===== AUTH ===== */
+        .auth-page {
+            min-height: 100vh;
+            background: linear-gradient(160deg, #0f2e24 0%, #163d2e 50%, #0f2e24 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6rem 2rem 2rem;
+        }
+        .auth-container {
+            background: white;
+            max-width: 520px;
+            width: 100%;
+            border-radius: 20px;
+            padding: 2.5rem;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .auth-container .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-weight: 700;
+            font-size: 1.3rem;
+            color: var(--deep-green);
+            margin-bottom: 0.5rem;
+        }
+        .auth-container .logo-icon { width: 36px; height: 36px; background: #d4a017; color: #0f2e24; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; }
+        .auth-container h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; color: #0f2e24; }
+        .auth-container .subtitle { color: #6b7c72; margin-bottom: 1.5rem; font-size: 0.95rem; }
+        .auth-container .form-group { margin-bottom: 1.2rem; }
+        .auth-container .form-group label { display: block; font-weight: 600; font-size: 0.85rem; color: #1a2e26; margin-bottom: 0.3rem; }
+        .auth-container .form-group input,
+        .auth-container .form-group select {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-family: 'Inter', sans-serif;
+            transition: border-color 0.3s;
+        }
+        .auth-container .form-group input:focus,
+        .auth-container .form-group select:focus { border-color: #d4a017; outline: none; }
+        .auth-container .btn-primary { width: 100%; justify-content: center; padding: 0.9rem; font-size: 1rem; }
+        .auth-container .auth-link { text-align: center; margin-top: 1rem; font-size: 0.9rem; color: #6b7c72; }
+        .auth-container .auth-link a { color: #d4a017; text-decoration: none; font-weight: 600; cursor: pointer; }
+        .auth-container .auth-link a:hover { text-decoration: underline; }
+        .auth-container .error { color: #ef4444; font-size: 0.85rem; margin-top: 0.5rem; display: none; }
+        .auth-container .success { color: #065f46; font-size: 0.85rem; margin-top: 0.5rem; display: none; }
+        .auth-container .pilot-note {
+            background: #fef3c7;
+            padding: 0.8rem 1rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #92400e;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .auth-container .pilot-note i { color: #f59e0b; }
+        .role-selector { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; }
+        .role-btn {
+            flex: 1;
+            padding: 0.6rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            color: #6b7c72;
+        }
+        .role-btn.active { border-color: #d4a017; background: #fef3c7; color: #0f2e24; }
+        .role-btn:hover { border-color: #d4a017; }
+
+        /* ===== PUBLIC SECTIONS ===== */
+        .section-light { background: var(--light-cream); color: var(--text-dark); padding: 5.5rem 6%; }
+        .section-dark { background: var(--mid-green); padding: 5.5rem 6%; }
+        .container { max-width: 1100px; margin: 0 auto; }
+        .section-label { color: var(--gold); font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; font-weight: 600; margin-bottom: 0.8rem; }
+        .section-title { font-size: clamp(2.2rem, 4vw, 3rem); margin-bottom: 1.2rem; line-height: 1.15; }
+        .section-desc { font-size: 1.1rem; max-width: 600px; color: var(--muted); margin-bottom: 3rem; font-weight: 400; }
+        .problem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+        .problem-card { background: white; padding: 1.8rem; border-radius: 12px; border: 1px solid rgba(15,46,36,0.08); box-shadow: 0 4px 20px rgba(15,46,36,0.04); transition: transform 0.3s ease; }
+        .problem-card:hover { transform: translateY(-4px); }
+        .problem-card .icon { font-size: 2rem; margin-bottom: 0.8rem; display: block; }
+        .problem-card h3 { font-size: 1.35rem; margin-bottom: 0.6rem; color: var(--deep-green); }
+        .problem-card p { font-size: 0.95rem; color: #5a6b62; line-height: 1.65; }
+        .pilot-offer { background: linear-gradient(135deg, var(--deep-green), var(--mid-green)); border: 2px solid var(--gold); border-radius: 16px; padding: 2.5rem 3rem; margin: 2rem 0 0; text-align: center; color: var(--cream); }
+        .pilot-offer h3 { font-size: 1.8rem; color: var(--gold); margin-bottom: 0.5rem; }
+        .pilot-offer .subtitle { font-size: 1.1rem; opacity: 0.85; margin-bottom: 1.5rem; }
+        .pilot-offer .features { display: flex; flex-wrap: wrap; justify-content: center; gap: 2rem; margin-bottom: 1.5rem; }
+        .pilot-offer .features span { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; }
+        .pilot-offer .features i { color: var(--gold); }
+        .pilot-offer .small { font-size: 0.8rem; opacity: 0.6; margin-top: 1rem; }
+        .who-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+        .who-card { background: white; padding: 2rem; border-radius: 12px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.06); transition: transform 0.3s ease; border-top: 4px solid var(--gold); }
+        .who-card:hover { transform: translateY(-4px); }
+        .who-card .icon { font-size: 2.5rem; margin-bottom: 0.8rem; display: block; }
+        .who-card h3 { font-size: 1.3rem; color: var(--deep-green); margin-bottom: 0.5rem; }
+        .who-card p { font-size: 0.95rem; color: #5a6b62; line-height: 1.6; }
+        .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 2rem; margin-top: 2.5rem; }
+        .step { text-align: left; background: rgba(255,255,255,0.04); padding: 2rem; border-radius: 12px; transition: transform 0.3s ease; }
+        .step:hover { transform: translateY(-4px); }
+        .step-num { font-family: 'Cormorant Garamond', serif; font-size: 2.8rem; color: var(--gold); font-weight: 600; line-height: 1; margin-bottom: 0.8rem; }
+        .step h3 { font-size: 1.3rem; margin-bottom: 0.5rem; color: var(--cream); }
+        .step p { font-size: 0.95rem; color: rgba(247,244,236,0.7); line-height: 1.65; }
+        .benefits-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.8rem; }
+        .benefit { background: white; padding: 2rem; border-radius: 12px; border-top: 3px solid var(--gold); }
+        .benefit h3 { font-size: 1.3rem; color: var(--deep-green); margin-bottom: 0.7rem; }
+        .benefit p { font-size: 0.95rem; color: #5a6b62; line-height: 1.65; }
+        .faq-list { max-width: 900px; margin: 2rem auto 0; }
+        .faq-item { background: white; border-radius: 12px; margin-bottom: 1rem; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+        .faq-question { padding: 1.2rem 1.8rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: var(--deep-green); font-size: 1rem; background: white; border: none; width: 100%; text-align: left; transition: background 0.2s; }
+        .faq-question:hover { background: #f8f6f3; }
+        .faq-question .icon { transition: transform 0.3s ease; font-size: 1.2rem; }
+        .faq-question.active .icon { transform: rotate(180deg); }
+        .faq-answer { padding: 0 1.8rem 1.2rem; color: #5a6b62; line-height: 1.7; display: none; font-size: 0.95rem; }
+        .faq-answer.open { display: block; }
+        .cta-section { text-align: center; padding: 6rem 6%; background: linear-gradient(180deg, var(--deep-green) 0%, #0a241c 100%); }
+        .cta-section h2 { font-size: clamp(2.2rem, 4vw, 3.2rem); margin-bottom: 1rem; }
+        .cta-section p { font-size: 1.15rem; color: rgba(247,244,236,0.75); max-width: 520px; margin: 0 auto 2.5rem; }
+
+        /* ===== APP DASHBOARD ===== */
+        .app-container {
+            padding-top: 72px;
+            background: #f8fafc;
+            min-height: 100vh;
+            color: var(--text-dark);
+        }
+        .app-content {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 2rem 6%;
+        }
+        .dash-header { margin-bottom: 2rem; }
+        .dash-header h1 { font-family: 'Cormorant Garamond', serif; font-size: 2rem; color: var(--deep-green); }
+        .dash-header .sub { color: var(--muted); font-size: 0.95rem; }
+
+        /* Action Area */
+        .action-area {
+            background: white;
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            margin-bottom: 2rem;
+            border: 1px solid #e2e8f0;
+        }
+        .action-area h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; color: var(--deep-green); margin-bottom: 0.5rem; }
+        .action-area .action-desc { color: var(--muted); font-size: 0.95rem; margin-bottom: 1rem; }
+        .action-buttons { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .action-buttons .btn-primary { padding: 0.8rem 2rem; font-size: 1rem; }
+        .action-buttons .btn-secondary { padding: 0.8rem 2rem; font-size: 1rem; border-color: #cbd5e0; color: var(--text-dark); }
+        .action-buttons .btn-secondary:hover { border-color: var(--gold); }
+
+        .continue-card {
+            margin-top: 1rem;
+            padding: 1.2rem 1.5rem;
+            background: #f0f7f2;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .continue-card .info .title { font-weight: 600; color: var(--deep-green); }
+        .continue-card .info .progress { font-size: 0.85rem; color: var(--muted); }
+        .progress-bar { width: 200px; height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; }
+        .progress-bar .fill { height: 100%; background: var(--gold); border-radius: 3px; }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: white;
+            padding: 1.2rem 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            border: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
+        .stat-card .number { font-family: 'Cormorant Garamond', serif; font-size: 2.2rem; color: var(--gold); font-weight: 700; }
+        .stat-card .label { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+
+        /* Attention */
+        .attention-section { margin-bottom: 2rem; }
+        .attention-section h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; color: var(--deep-green); margin-bottom: 1rem; }
+        .attention-item {
+            background: white;
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            border-left: 4px solid var(--gold);
+            margin-bottom: 0.8rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+        }
+        .attention-item .icon { font-size: 1.2rem; margin-right: 0.5rem; }
+        .attention-item .priority { font-weight: 600; color: var(--deep-green); }
+        .attention-item .desc { color: var(--muted); font-size: 0.9rem; }
+        .attention-item .action-link { color: var(--gold); font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+        .attention-item .action-link:hover { text-decoration: underline; }
+        .attention-item.critical { border-left-color: #ef4444; }
+        .attention-item.warning { border-left-color: #f59e0b; }
+        .attention-item.info { border-left-color: #3b82f6; }
+
+        /* Recent */
+        .recent-section { margin-bottom: 2rem; }
+        .recent-section h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; color: var(--deep-green); margin-bottom: 1rem; }
+        .recent-item { display: flex; gap: 1rem; padding: 0.8rem 0; border-bottom: 1px solid #e2e8f0; }
+        .recent-item:last-child { border-bottom: none; }
+        .recent-item .time { font-size: 0.8rem; color: var(--muted); min-width: 100px; }
+        .recent-item .activity { font-size: 0.9rem; color: var(--text-dark); }
+        .recent-item .activity strong { color: var(--deep-green); }
+
+        /* Classes */
+        .classes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .class-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            transition: all 0.2s;
+        }
+        .class-card:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
+        .class-card h4 { font-size: 1.1rem; color: var(--deep-green); font-weight: 600; }
+        .class-card .subject { font-size: 0.85rem; color: var(--muted); }
+        .class-card .meta { display: flex; gap: 1.5rem; margin-top: 0.8rem; font-size: 0.85rem; color: var(--muted); }
+        .class-card .meta span { display: flex; align-items: center; gap: 0.3rem; }
+        .class-card .btn-link { margin-top: 1rem; display: inline-block; color: var(--gold); font-weight: 600; cursor: pointer; }
+        .class-card .btn-link:hover { text-decoration: underline; }
+
+        /* Onboarding */
+        .onboarding {
+            background: white;
+            border-radius: 16px;
+            padding: 2.5rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 2rem;
+        }
+        .onboarding h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; color: var(--deep-green); }
+        .onboarding .sub { color: var(--muted); margin-bottom: 1.5rem; }
+        .onboarding-steps { display: grid; gap: 0.8rem; }
+        .onboarding-step {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            background: #faf8f6;
+            transition: background 0.2s;
+        }
+        .onboarding-step.done { background: #d1fae5; }
+        .onboarding-step .step-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.8rem;
+            background: #e2e8f0;
+            color: var(--muted);
+            flex-shrink: 0;
+        }
+        .onboarding-step.done .step-icon { background: #4ade80; color: white; }
+        .onboarding-step .step-text { font-size: 0.95rem; color: var(--text-dark); }
+        .onboarding-step .step-status { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+        .onboarding-step.done .step-status { color: #065f46; }
+        .onboarding-progress {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .onboarding-progress .progress-text { font-size: 0.85rem; color: var(--muted); }
+
+        /* ===== UPLOAD METHODS ===== */
+        .upload-methods {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+        .upload-method-card {
+            background: #faf8f6;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-method-card:hover {
+            border-color: var(--gold);
+            background: #f5f0eb;
+            transform: translateY(-2px);
+        }
+        .upload-method-card.active {
+            border-color: var(--gold);
+            background: #f0f7f2;
+            box-shadow: 0 0 0 3px rgba(212,160,23,0.2);
+        }
+        .upload-method-card .icon { font-size: 2.5rem; color: var(--gold); display: block; margin-bottom: 0.5rem; }
+        .upload-method-card h4 { font-weight: 600; color: var(--deep-green); }
+        .upload-method-card p { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+
+        .upload-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 12px;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #faf8f6;
+            margin-top: 1rem;
+        }
+        .upload-area:hover {
+            border-color: var(--gold);
+            background: #f5f0eb;
+        }
+        .upload-area .icon { font-size: 2.5rem; color: var(--gold); display: block; margin-bottom: 0.5rem; }
+        .upload-area p { color: var(--muted); }
+        .upload-area .small { font-size: 0.8rem; color: #a0aec0; }
+        .upload-area.dragover {
+            border-color: var(--gold);
+            background: #f0f7f2;
+        }
+        #preview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+            min-height: 40px;
+        }
+        #preview .preview-item {
+            position: relative;
+            display: inline-block;
+        }
+        #preview .preview-item img {
+            max-width: 80px;
+            max-height: 80px;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            object-fit: cover;
+        }
+        #preview .preview-item .file-icon {
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f0f7f2;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            font-size: 2rem;
+            color: var(--gold);
+        }
+        #preview .preview-item .remove-btn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+        }
+        #preview .preview-item .remove-btn:hover {
+            transform: scale(1.1);
+        }
+        #preview .preview-item .file-name {
+            font-size: 10px;
+            color: #666;
+            text-align: center;
+            max-width: 80px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-top: 2px;
+        }
+
+        /* ===== STUDENT MODE TOGGLE ===== */
+        .mode-toggle {
+            display: flex;
+            gap: 1rem;
+            background: #f0f0f0;
+            padding: 0.3rem;
+            border-radius: 10px;
+            margin-bottom: 1.5rem;
+        }
+        .mode-toggle button {
+            flex: 1;
+            padding: 0.6rem 1.2rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: transparent;
+            color: var(--muted);
+        }
+        .mode-toggle button.active {
+            background: white;
+            color: var(--deep-green);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .mode-toggle button:hover:not(.active) { color: var(--text-dark); }
+
+        /* ===== MODAL ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-content {
+            background: white;
+            max-width: 700px;
+            width: 100%;
+            border-radius: 16px;
+            padding: 2rem;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        .modal-content h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; color: var(--deep-green); margin-bottom: 0.5rem; }
+        .modal-content .sub { color: var(--muted); margin-bottom: 1.5rem; }
+        .modal-content .form-group { margin-bottom: 1.2rem; }
+        .modal-content .form-group label { display: block; font-weight: 600; font-size: 0.85rem; color: var(--text-dark); margin-bottom: 0.3rem; }
+        .modal-content .form-group input,
+        .modal-content .form-group select,
+        .modal-content .form-group textarea {
+            width: 100%;
+            padding: 0.7rem 1rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: 'Inter', sans-serif;
+            transition: border-color 0.3s;
+        }
+        .modal-content .form-group input:focus,
+        .modal-content .form-group select:focus,
+        .modal-content .form-group textarea:focus { border-color: var(--gold); outline: none; }
+        .modal-content .form-group textarea { min-height: 80px; resize: vertical; }
+        .modal-actions { display: flex; gap: 0.8rem; margin-top: 1.5rem; justify-content: flex-end; flex-wrap: wrap; }
+        .modal-actions .btn-primary { padding: 0.6rem 1.5rem; }
+        .modal-actions .btn-secondary { padding: 0.6rem 1.5rem; border-color: #cbd5e0; color: var(--text-dark); background: white; }
+        .modal-actions .btn-secondary:hover { border-color: var(--gold); }
+
+        /* ===== CAMERA / SCANNER ===== */
+        .camera-overlay { display:none; position:fixed; inset:0; background:rgba(3,15,11,.92); z-index:3000; align-items:center; justify-content:center; padding:1rem; }
+        .camera-overlay.open { display:flex; }
+        .camera-panel { width:min(760px,100%); max-height:95vh; overflow:auto; background:white; border-radius:18px; padding:1rem; color:var(--text-dark); }
+        .camera-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:.8rem; }
+        .camera-header h3 { color:var(--deep-green); font-size:1.35rem; }
+        .camera-close { border:0; background:#f1f5f9; width:38px; height:38px; border-radius:50%; cursor:pointer; font-size:1.1rem; }
+        #cameraVideo { width:100%; max-height:62vh; object-fit:contain; background:#0b1712; border-radius:12px; }
+        .camera-actions { display:flex; gap:.7rem; justify-content:center; flex-wrap:wrap; margin-top:.8rem; }
+        .camera-status { text-align:center; color:var(--muted); font-size:.85rem; margin-top:.6rem; }
+        .camera-thumbs { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.8rem; }
+        .camera-thumb { position:relative; width:70px; height:70px; }
+        .camera-thumb img { width:100%; height:100%; object-fit:cover; border-radius:8px; border:2px solid #e2e8f0; }
+        .camera-thumb button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; border:0; border-radius:50%; background:#ef4444; color:white; cursor:pointer; }
+        .class-empty-note { margin-top:.45rem; color:#b45309; background:#fffbeb; border-radius:8px; padding:.55rem .7rem; font-size:.78rem; display:none; }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .navbar-public, .navbar-app { padding: 0.8rem 5%; }
+            .nav-links-public, .nav-app-links { display: none; }
+            .app-content { padding: 1.5rem 5%; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
+            .action-buttons { flex-direction: column; }
+            .action-buttons .btn-primary,
+            .action-buttons .btn-secondary { width: 100%; justify-content: center; }
+            .continue-card { flex-direction: column; text-align: center; }
+            .progress-bar { width: 100%; }
+            .attention-item { flex-direction: column; align-items: flex-start; }
+            .classes-grid { grid-template-columns: 1fr; }
+            .modal-content { padding: 1.5rem; margin: 1rem; }
+            .upload-methods { grid-template-columns: 1fr 1fr; }
+            .mode-toggle { flex-direction: row; gap:.35rem; }
+            .mode-toggle button { padding:.65rem .45rem; font-size:.78rem; }
+            .upload-method-card { padding: 1rem .7rem; }
+            .upload-method-card .icon { font-size:2rem; }
+            .upload-area { padding:2rem 1rem; }
+            .camera-panel { padding:.8rem; border-radius:14px; }
+            #cameraVideo { max-height:55vh; }
+        }
+        @media (max-width: 480px) {
+            .stats-grid { grid-template-columns: 1fr; }
+            .hero h1 { font-size: 2.2rem; }
+            .auth-container { padding: 1.5rem; }
+            .upload-methods { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ============================================================ -->
+    <!-- ========== PUBLIC NAVBAR ========== -->
+    <!-- ============================================================ -->
+
+    <nav class="navbar-public" id="publicNav">
+        <div class="logo" onclick="showPage('home')">
+            <div class="logo-icon">I</div>
+            <span>INKSIGHT</span>
+        </div>
+        <div class="nav-links-public">
+            <a onclick="showPage('home')">Home</a>
+            <a onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">How It Works</a>
+            <a onclick="document.getElementById('schools').scrollIntoView({behavior:'smooth'})">For Schools</a>
+            <a onclick="document.getElementById('pilot').scrollIntoView({behavior:'smooth'})">Pilot Program</a>
+            <a onclick="showAuth('login')" class="btn-secondary" style="padding: 0.4rem 1.2rem; font-size: 0.8rem;">Log In</a>
+            <a onclick="showAuth('signup')" class="btn-primary" style="padding: 0.4rem 1.2rem; font-size: 0.8rem;">Become a Pilot School</a>
+        </div>
+    </nav>
+
+    <!-- ============================================================ -->
+    <!-- ========== APP NAVBAR ========== -->
+    <!-- ============================================================ -->
+
+    <nav class="navbar-app" id="appNav" style="display:none;">
+        <div class="logo" onclick="showAppPage('dashboard')">
+            <div class="logo-icon">I</div>
+            <span>INKSIGHT</span>
+        </div>
+        <div class="nav-app-links" id="appNavLinks">
+            <a class="active" onclick="showAppPage('dashboard')">Dashboard</a>
+            <a onclick="showAppPage('classes')">My Classes</a>
+            <a onclick="showAppPage('assessments')">Assessments</a>
+            <a onclick="showAppPage('feedback')">Feedback</a>
+            <a onclick="showAppPage('insights')">Insights</a>
+        </div>
+        <div class="nav-app-right">
+            <button class="btn-ghost" onclick="alert('Help center coming soon!')"><i class="fas fa-question-circle"></i></button>
+            <div class="user-info">
+                <div class="avatar" id="userAvatar">M</div>
+                <span id="userNameDisplay">Mary Wanjiku</span>
+            </div>
+            <button class="btn-ghost" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+        </div>
+    </nav>
+
+    <!-- ============================================================ -->
+    <!-- ========== PAGE: HOME ========== -->
+    <!-- ============================================================ -->
+
+    <div id="page-home" class="page-section active">
+        <section class="hero">
+            <div class="hero-content">
+                <div class="label">AI Assessment Innovation · 2026</div>
+                <div class="pilot-banner">🚀 Free Pilot Program <span>Limited Slots</span></div>
+                <h1>InkSight <span>for Schools</span></h1>
+                <p class="hero-desc">Teachers take a photo of student work in physical exercise books. InkSight helps mark faster, give better feedback, and spot learning gaps — without changing how your school teaches.</p>
+                <div class="stats">
+                    <div><div class="stat-number">10+</div><div class="stat-label">Hours saved weekly</div></div>
+                    <div><div class="stat-number">70%</div><div class="stat-label">Faster feedback</div></div>
+                    <div><div class="stat-number">0</div><div class="stat-label">New hardware needed</div></div>
+                </div>
+                <div class="trust-badge"><span class="dot"></span> Actively being piloted in Kenyan schools</div>
+                <div class="cta-group">
+                    <button onclick="showAuth('signup')" class="btn-primary"><i class="fas fa-rocket"></i> Start Free Pilot</button>
+                    <button onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})" class="btn-secondary"><i class="fas fa-play-circle"></i> See How It Works</button>
+                </div>
+            </div>
+            <p class="quote">"Keeping the power of handwriting. Removing the burden of marking."</p>
+        </section>
+
+        <!-- PROBLEM -->
+        <section class="section-light">
+            <div class="container">
+                <div class="section-label">The Reality in Schools</div>
+                <h2 class="section-title">Teachers are drowning in marking</h2>
+                <p class="section-desc">In most Kenyan schools, teachers still mark physical exercise books by hand. The result? Long hours, delayed feedback, and less time for actual teaching.</p>
+                <div class="problem-grid">
+                    <div class="problem-card"><span class="icon">⏰</span><h3>Too much time on books</h3><p>Teachers often spend 8–15 hours every week marking. That's time that could be used for lesson preparation and supporting students.</p></div>
+                    <div class="problem-card"><span class="icon">📆</span><h3>Students wait too long</h3><p>By the time work is returned, the learning moment has passed. Feedback loses power when it arrives late.</p></div>
+                    <div class="problem-card"><span class="icon">🔍</span><h3>Hard to spot patterns</h3><p>It's difficult for a teacher to see which topics the whole class is struggling with when marking one book at a time.</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PILOT -->
+        <section class="section-dark" id="pilot">
+            <div class="container">
+                <div class="section-label">Exclusive Opportunity</div>
+                <h2 class="section-title" style="color: var(--cream);">Join Our Free Pilot Program</h2>
+                <p class="section-desc" style="color: rgba(247,244,236,0.7);">Limited slots available for schools ready to transform assessment.</p>
+                <div class="pilot-offer">
+                    <h3>🚀 Pilot InkSight at Your School</h3>
+                    <p class="subtitle">Zero cost. Full support. Real results.</p>
+                    <div class="features">
+                        <span><i class="fas fa-check-circle"></i> Free teacher training</span>
+                        <span><i class="fas fa-check-circle"></i> Full platform access</span>
+                        <span><i class="fas fa-check-circle"></i> Ongoing support</span>
+                        <span><i class="fas fa-check-circle"></i> Shape product development</span>
+                    </div>
+                    <button onclick="showAuth('signup')" class="btn-primary" style="background: var(--gold); color: var(--deep-green);"><i class="fas fa-envelope"></i> Claim Your Spot</button>
+                    <p class="small">Only 5 pilot slots remaining for 2026</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- WHO IT'S FOR -->
+        <section class="section-light">
+            <div class="container">
+                <div class="section-label">Who This Is For</div>
+                <h2 class="section-title">Designed for everyone in education</h2>
+                <p class="section-desc">InkSight serves every part of the learning community.</p>
+                <div class="who-grid">
+                    <div class="who-card"><span class="icon">👩‍🏫</span><h3>For Teachers</h3><p>Mark faster, give better feedback, and reclaim 10+ hours weekly for actual teaching and student support.</p></div>
+                    <div class="who-card"><span class="icon">🏫</span><h3>For School Leaders</h3><p>Reduce teacher burnout, improve assessment quality, and gain clear data on learning gaps across your school.</p></div>
+                    <div class="who-card"><span class="icon">🤝</span><h3>For Partners &amp; NGOs</h3><p>Support schools with practical, affordable AI solutions that respect existing infrastructure and teaching practices.</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- HOW IT WORKS -->
+        <section class="section-dark" id="how">
+            <div class="container">
+                <div class="section-label">Simple Process</div>
+                <h2 class="section-title" style="color: var(--cream);">How InkSight works</h2>
+                <p class="section-desc" style="color: rgba(247,244,236,0.7);">Designed for real classrooms that still use exercise books.</p>
+                <div class="steps">
+                    <div class="step"><div class="step-num">01</div><h3><i class="fas fa-camera" style="color: var(--gold); margin-right: 0.5rem;"></i> Take a photo</h3><p>Teacher or student snaps a picture of the handwritten work using any smartphone.</p></div>
+                    <div class="step"><div class="step-num">02</div><h3><i class="fas fa-robot" style="color: var(--gold); margin-right: 0.5rem;"></i> AI assists marking</h3><p>InkSight reads the work, applies your rubric, and suggests scores and feedback.</p></div>
+                    <div class="step"><div class="step-num">03</div><h3><i class="fas fa-user-check" style="color: var(--gold); margin-right: 0.5rem;"></i> Teacher reviews</h3><p>You stay in control. Approve, edit, or adjust anything before students receive it.</p></div>
+                    <div class="step"><div class="step-num">04</div><h3><i class="fas fa-chart-line" style="color: var(--gold); margin-right: 0.5rem;"></i> Insights appear</h3><p>See which concepts the class struggles with and get ideas for targeted teaching.</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="section-light">
+            <div class="container">
+                <div class="section-label">Questions?</div>
+                <h2 class="section-title">Frequently Asked Questions</h2>
+                <p class="section-desc">Everything you need to know about InkSight.</p>
+                <div class="faq-list">
+                    <div class="faq-item"><button class="faq-question" onclick="toggleFAQ(this)">Is InkSight free for schools?<span class="icon">▼</span></button><div class="faq-answer"><p><strong>Yes!</strong> We're currently offering a <strong>free pilot program</strong> for partner schools. This includes full access, teacher training, and support. <strong>Limited slots available.</strong></p></div></div>
+                    <div class="faq-item"><button class="faq-question" onclick="toggleFAQ(this)">Do we need to buy new devices?<span class="icon">▼</span></button><div class="faq-answer"><p><strong>No.</strong> InkSight works with <strong>existing smartphones</strong> and your current exercise books. No new hardware required.</p></div></div>
+                    <div class="faq-item"><button class="faq-question" onclick="toggleFAQ(this)">How does InkSight handle different handwriting?<span class="icon">▼</span></button><div class="faq-answer"><p>InkSight uses advanced AI trained on Kenyan handwriting. <strong>Low-confidence cases</strong> are flagged for teacher review rather than forcing the system to make an uncertain judgment.</p></div></div>
+                    <div class="faq-item"><button class="faq-question" onclick="toggleFAQ(this)">Can I customize the marking criteria?<span class="icon">▼</span></button><div class="faq-answer"><p><strong>Yes!</strong> Teachers create their own rubrics and marking schemes. InkSight follows your criteria, not the other way around.</p></div></div>
+                    <div class="faq-item"><button class="faq-question" onclick="toggleFAQ(this)">What support do you provide?<span class="icon">▼</span></button><div class="faq-answer"><p>Partner schools receive <strong>free teacher training, ongoing support, and regular updates</strong>. We're with you every step of the way.</p></div></div>
+                    <div class="faq-item"><button class="faq-question" onclick="toggleFAQ(this)">Can the feedback be printed?<span class="icon">▼</span></button><div class="faq-answer"><p><strong>Yes.</strong> A key concept is a <strong>compact learner feedback sheet</strong> containing the overall mark, question-level feedback, strengths, priority improvement area, teacher comments and a suggested next step.</p></div></div>
+                    <div class="faq-item"><button class="faq-question" onclick="toggleFAQ(this)">Can my school participate?<span class="icon">▼</span></button><div class="faq-answer"><p><strong>Yes.</strong> We are interested in working with <strong>schools, teachers, researchers and education partners</strong> willing to explore, test and shape AI-assisted assessment around real educational needs.</p></div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA -->
+        <section class="cta-section" id="schools">
+            <h2>Ready to transform assessment at your school?</h2>
+            <p>Join the free pilot program. Zero cost. Full support. Real results. Limited slots available for 2026.</p>
+            <button onclick="showAuth('signup')" class="btn-primary" style="font-size: 1.1rem; padding: 1.2rem 3rem;"><i class="fas fa-rocket"></i> Start Your Free Pilot</button>
+            <p style="margin-top: 1.5rem; font-size: 0.85rem; opacity: 0.6;"><i class="fas fa-check-circle" style="color: var(--gold);"></i> No credit card required · 100% free during pilot</p>
+        </section>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== PAGE: SIGNUP ========== -->
+    <!-- ============================================================ -->
+
+    <div id="page-signup" class="page-section">
+        <div class="auth-page">
+            <div class="auth-container">
+                <div class="logo"><div class="logo-icon">I</div><span>InkSight</span></div>
+                <h2>🏫 Register Your School</h2>
+                <p class="subtitle">Start your free pilot program today. Limited slots available.</p>
+                <div class="pilot-note"><i class="fas fa-gift"></i><span><strong>Free Pilot Offer:</strong> Full access, teacher training, and support. No credit card required.</span></div>
+                <form id="signupForm">
+                    <div class="form-group"><label>School Name <span style="color: #ef4444;">*</span></label><input type="text" id="signupSchoolName" placeholder="e.g., Shiners School Nakuru" required /></div>
+                    <div class="form-group"><label>School Type <span style="color: #ef4444;">*</span></label><select id="signupSchoolType" required><option value="">Select Type</option><option value="primary">Primary School</option><option value="junior">Junior School</option><option value="senior">Senior School</option><option value="combined">Combined (Primary + Secondary)</option></select></div>
+                    <div class="form-group"><label>Admin Email <span style="color: #ef4444;">*</span></label><input type="email" id="signupEmail" placeholder="principal@school.ac.ke" required /></div>
+                    <div class="form-group"><label>Admin Password <span style="color: #ef4444;">*</span></label><input type="password" id="signupPassword" placeholder="Min 6 characters" minlength="6" required /></div>
+                    <div class="form-group"><label>School County</label><select id="signupCounty"><option value="">Select County</option><option value="Nakuru">Nakuru</option><option value="Nairobi">Nairobi</option><option value="Kiambu">Kiambu</option><option value="Kisumu">Kisumu</option><option value="Mombasa">Mombasa</option><option value="Uasin Gishu">Uasin Gishu</option><option value="Other">Other</option></select></div>
+                    <div id="signupError" class="error"></div>
+                    <div id="signupSuccess" class="success"></div>
+                    <button type="submit" class="btn-primary" id="signupBtn"><i class="fas fa-rocket"></i> Register School – Start Free Pilot</button>
+                </form>
+                <div class="auth-link">Already have an account? <a onclick="showAuth('login')">Log In</a></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== PAGE: LOGIN ========== -->
+    <!-- ============================================================ -->
+
+    <div id="page-login" class="page-section">
+        <div class="auth-page">
+            <div class="auth-container">
+                <div class="logo"><div class="logo-icon">I</div><span>InkSight</span></div>
+                <h2>🔐 Welcome Back</h2>
+                <p class="subtitle">Log in to your school dashboard</p>
+                <div class="role-selector">
+                    <button class="role-btn active" data-role="admin" onclick="selectRole('admin')"><i class="fas fa-user-tie"></i> Admin</button>
+                    <button class="role-btn" data-role="teacher" onclick="selectRole('teacher')"><i class="fas fa-chalkboard-teacher"></i> Teacher</button>
+                </div>
+                <form id="loginForm">
+                    <div class="form-group"><label>Email Address</label><input type="email" id="loginEmail" placeholder="principal@school.ac.ke" required /></div>
+                    <div class="form-group"><label>Password</label><input type="password" id="loginPassword" placeholder="Enter your password" required /></div>
+                    <div id="loginError" class="error"></div>
+                    <button type="submit" class="btn-primary" id="loginBtn"><i class="fas fa-arrow-right-to-bracket"></i> Log In</button>
+                </form>
+                <div class="auth-link">Don't have an account? <a onclick="showAuth('signup')">Register Your School</a></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== APP: DASHBOARD ========== -->
+    <!-- ============================================================ -->
+
+    <div id="app-dashboard" class="page-section">
+        <div class="app-container">
+            <div class="app-content">
+
+                <!-- Onboarding -->
+                <div id="onboarding" class="onboarding" style="display:none;">
+                    <h2>👋 Welcome to InkSight!</h2>
+                    <p class="sub">Let's prepare your workspace. Complete these steps to get started.</p>
+                    <div class="onboarding-steps" id="onboardingSteps">
+                        <div class="onboarding-step done"><div class="step-icon">✓</div><div class="step-text">School workspace created</div><div class="step-status">Done</div></div>
+                        <div class="onboarding-step"><div class="step-icon">1</div><div class="step-text">Create your first class</div><div class="step-status">Pending</div></div>
+                        <div class="onboarding-step"><div class="step-icon">2</div><div class="step-text">Add learners</div><div class="step-status">Pending</div></div>
+                        <div class="onboarding-step"><div class="step-icon">3</div><div class="step-text">Create an assessment</div><div class="step-status">Pending</div></div>
+                        <div class="onboarding-step"><div class="step-icon">4</div><div class="step-text">Upload student work</div><div class="step-status">Pending</div></div>
+                        <div class="onboarding-step"><div class="step-icon">5</div><div class="step-text">Review your first AI assessment</div><div class="step-status">Pending</div></div>
+                    </div>
+                    <div class="onboarding-progress">
+                        <span class="progress-text">Progress: <span id="onboardingProgress">1</span> of 6 completed</span>
+                        <button class="btn-primary" onclick="showAppPage('classes'); document.getElementById('onboarding').style.display='none'; localStorage.setItem('inksight_onboarding_done','true');"><i class="fas fa-arrow-right"></i> Continue Setup</button>
+                        <button class="btn-secondary" style="border-color:#cbd5e0;color:var(--text-dark);background:white;padding:0.6rem 1.2rem;" onclick="document.getElementById('onboarding').style.display='none'; localStorage.setItem('inksight_onboarding_done','true');">Skip for now</button>
+                    </div>
+                </div>
+
+                <!-- Dashboard Header -->
+                <div class="dash-header">
+                    <h1 id="greeting">Good evening, Mary 👋</h1>
+                    <div class="sub" id="schoolNameDisplay">Shiners School • Teacher Workspace</div>
+                </div>
+
+                <!-- Main Action Area -->
+                <div class="action-area">
+                    <h3>⚡ Your next action</h3>
+                    <p class="action-desc">Upload handwritten work and let InkSight prepare marks, feedback and learning insights for review.</p>
+                    <div class="action-buttons">
+                        <button class="btn-primary" onclick="openModal('uploadModal'); populateClassDropdowns();"><i class="fas fa-camera"></i> Start Assessment</button>
+                        <button class="btn-secondary" onclick="openModal('assessmentModal'); populateAssessmentDropdowns();"><i class="fas fa-plus"></i> New Assessment</button>
+                    </div>
+                    <div class="continue-card">
+                        <div class="info">
+                            <div class="title">📝 Grade 7A · Integrated Science</div>
+                            <div class="progress">Term 2 Assessment — 24 of 32 learners reviewed</div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;">
+                            <div class="progress-bar"><div class="fill" style="width:75%;"></div></div>
+                            <button class="btn-primary" style="padding:0.4rem 1.2rem;font-size:0.8rem;" onclick="showAppPage('assessments')">Continue Reviewing →</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="stats-grid">
+                    <div class="stat-card" onclick="showAppPage('assessments')">
+                        <div class="number" id="statAssessments">0</div>
+                        <div class="label">📋 Assessments awaiting review</div>
+                    </div>
+                    <div class="stat-card" onclick="showAppPage('insights')">
+                        <div class="number" id="statLearners">0</div>
+                        <div class="label">👨‍🎓 Learners assessed</div>
+                    </div>
+                    <div class="stat-card" onclick="showAppPage('insights')">
+                        <div class="number" id="statTime">0 hrs</div>
+                        <div class="label">⏱️ Estimated marking time saved</div>
+                    </div>
+                    <div class="stat-card" onclick="showAppPage('insights')">
+                        <div class="number" id="statGaps">0</div>
+                        <div class="label">📊 Learning gaps detected</div>
+                    </div>
+                </div>
+
+                <!-- Attention Needed -->
+                <div class="attention-section">
+                    <h3>⚠️ Attention Needed</h3>
+                    <div id="attentionContainer">
+                        <div class="attention-item info">
+                            <div><span class="icon">ℹ️</span><span class="priority">Getting started</span><span class="desc"> — Create your first class to begin assessing learners.</span></div>
+                            <span class="action-link" onclick="openModal('classModal')">Create Class →</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="recent-section">
+                    <h3>Recent Activity</h3>
+                    <div id="recentContainer">
+                        <div class="recent-item"><span class="time">Just now</span><span class="activity"><strong>Welcome to InkSight!</strong> — Your workspace is ready.</span></div>
+                    </div>
+                </div>
+
+                <!-- My Classes -->
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+                        <h3 style="font-family:'Cormorant Garamond',serif;font-size:1.3rem;color:var(--deep-green);">My Classes</h3>
+                        <button class="btn-primary" style="padding:0.3rem 1rem;font-size:0.8rem;" onclick="openModal('classModal')"><i class="fas fa-plus"></i> Add Class</button>
+                    </div>
+                    <div class="classes-grid" id="classesContainer">
+                        <div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--muted);background:white;border-radius:12px;border:1px solid #e2e8f0;">
+                            <p style="font-size:1.1rem;">👩‍🏫 No classes yet</p>
+                            <p style="font-size:0.9rem;margin-top:0.3rem;">Click "Add Class" to create your first class.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== APP: ASSESSMENTS ========== -->
+    <!-- ============================================================ -->
+
+    <div id="app-assessments" class="page-section">
+        <div class="app-container">
+            <div class="app-content">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:1.5rem;">
+                    <h1 style="font-family:'Cormorant Garamond',serif;font-size:2rem;color:var(--deep-green);">📝 Assessments</h1>
+                    <button class="btn-primary" onclick="openModal('assessmentModal'); populateAssessmentDropdowns();"><i class="fas fa-plus"></i> New Assessment</button>
+                </div>
+
+                <div id="assessmentsContainer">
+                    <div style="text-align:center;padding:2rem;color:var(--muted);background:white;border-radius:12px;border:1px solid #e2e8f0;">
+                        <p style="font-size:1.1rem;">📝 No assessments yet</p>
+                        <p style="font-size:0.9rem;margin-top:0.3rem;">Create your first assessment to start grading.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== UPLOAD MODAL ========== -->
+    <!-- ============================================================ -->
+
+    <div class="modal-overlay" id="uploadModal">
+        <div class="modal-content">
+            <h3>📸 Upload Student Work</h3>
+            <p class="sub">Choose how you want to upload student assignments.</p>
+
+            <!-- Upload Methods -->
+            <div class="upload-methods">
+                <div class="upload-method-card active" data-method="photo" onclick="handleMethodClick('photo')">
+                    <span class="icon">📷</span>
+                    <h4>Take Photo</h4>
+                    <p>Use your camera to capture student work</p>
+                </div>
+                <div class="upload-method-card" data-method="upload" onclick="handleMethodClick('upload')">
+                    <span class="icon">📁</span>
+                    <h4>Upload File</h4>
+                    <p>Select images or documents from your device</p>
+                </div>
+                <div class="upload-method-card" data-method="scan" onclick="handleMethodClick('scan')">
+                    <span class="icon">📚</span>
+                    <h4>Scan Pages</h4>
+                    <p>Batch scan multiple pages</p>
+                </div>
+                <div class="upload-method-card" data-method="quick" onclick="handleMethodClick('quick')">
+                    <span class="icon">⚡</span>
+                    <h4>Quick Grade</h4>
+                    <p>For individual students</p>
+                </div>
+            </div>
+
+            <!-- Student Mode Toggle -->
+            <div class="mode-toggle">
+                <button class="active" onclick="toggleUploadMode('individual')">👤 Individual Student</button>
+                <button onclick="toggleUploadMode('class')">👨‍👩‍👧‍👦 Whole Class</button>
+            </div>
+
+            <!-- Upload Form -->
+            <form id="uploadForm">
+                <div id="individualStudentFields">
+                    <div class="form-group">
+                        <label>Student Name <span style="color:#ef4444;">*</span></label>
+                        <input type="text" id="uploadStudentName" placeholder="e.g., Sarah Wanjiru" required />
+                    </div>
+                    <div class="form-group">
+                        <label>Student Number (optional)</label>
+                        <input type="text" id="uploadStudentNumber" placeholder="e.g., 001" />
+                    </div>
+                    <div class="form-group">
+                        <label>Class <span style="color:#ef4444;">*</span></label>
+                        <select id="uploadClass" required><option value="">Select Class</option></select><div class="class-empty-note" id="uploadClassNote">No saved classes found. Standard grade options are shown below.</div>
+                    </div>
+                </div>
+
+                <div id="classStudentFields" style="display:none;">
+                    <div class="form-group">
+                        <label>Class <span style="color:#ef4444;">*</span></label>
+                        <select id="uploadClassBatch" required><option value="">Select Class</option></select><div class="class-empty-note" id="uploadClassBatchNote">No saved classes found. Standard grade options are shown below.</div>
+                    </div>
+                    <div class="form-group">
+                        <label>Students</label>
+                        <p style="font-size:0.85rem;color:var(--muted);">All students in this class will be assessed</p>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Subject <span style="color:#ef4444;">*</span></label>
+                    <select id="uploadSubject" required>
+                        <option value="">Select Subject</option>
+                        <optgroup label="Core Subjects">
+                            <option value="English">English</option>
+                            <option value="Kiswahili">Kiswahili</option>
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="Science">Science</option>
+                            <option value="Social Studies">Social Studies</option>
+                            <option value="Religious Education">Religious Education</option>
+                        </optgroup>
+                        <optgroup label="Primary (G1-6)">
+                            <option value="Literacy">Literacy</option>
+                            <option value="English Activities">English Activities</option>
+                            <option value="Kiswahili Activities">Kiswahili Activities</option>
+                            <option value="Mathematical Activities">Mathematical Activities</option>
+                            <option value="Environmental Activities">Environmental Activities</option>
+                            <option value="Hygiene & Nutrition">Hygiene & Nutrition</option>
+                            <option value="Movement & Creative Arts">Movement & Creative Arts</option>
+                            <option value="Science & Technology">Science & Technology</option>
+                            <option value="Creative Arts">Creative Arts</option>
+                            <option value="Physical & Health Education">Physical & Health Education</option>
+                            <option value="Home Science">Home Science</option>
+                            <option value="Agriculture">Agriculture</option>
+                            <option value="Foreign Language (Arabic)">Foreign Language (Arabic)</option>
+                            <option value="Foreign Language (French)">Foreign Language (French)</option>
+                            <option value="Foreign Language (German)">Foreign Language (German)</option>
+                            <option value="Foreign Language (Mandarin)">Foreign Language (Mandarin)</option>
+                            <option value="Indigenous Languages">Indigenous Languages</option>
+                        </optgroup>
+                        <optgroup label="Junior School (G7-9)">
+                            <option value="Integrated Science">Integrated Science</option>
+                            <option value="Pre-Technical Studies">Pre-Technical Studies</option>
+                            <option value="Computer Studies">Computer Studies</option>
+                        </optgroup>
+                        <optgroup label="Senior School (G10-12) - STEM">
+                            <option value="Biology">Biology</option>
+                            <option value="Chemistry">Chemistry</option>
+                            <option value="Physics">Physics</option>
+                            <option value="General Science">General Science</option>
+                            <option value="Agriculture">Agriculture</option>
+                            <option value="Home Science">Home Science</option>
+                            <option value="Computer Studies">Computer Studies</option>
+                            <option value="Aviation">Aviation</option>
+                            <option value="Building Construction">Building Construction</option>
+                            <option value="Electricity">Electricity</option>
+                            <option value="Metalwork">Metalwork</option>
+                            <option value="Power Mechanics">Power Mechanics</option>
+                            <option value="Woodwork">Woodwork</option>
+                            <option value="Media Technology">Media Technology</option>
+                            <option value="Marine & Fisheries Technology">Marine & Fisheries Technology</option>
+                        </optgroup>
+                        <optgroup label="Senior School - Social Sciences">
+                            <option value="History & Citizenship">History & Citizenship</option>
+                            <option value="Geography">Geography</option>
+                            <option value="Business Studies">Business Studies</option>
+                            <option value="Literature in English">Literature in English</option>
+                            <option value="Indigenous Languages">Indigenous Languages</option>
+                            <option value="Fasihi ya Kiswahili">Fasihi ya Kiswahili</option>
+                            <option value="Sign Language">Sign Language</option>
+                            <option value="Arabic">Arabic</option>
+                            <option value="French">French</option>
+                            <option value="German">German</option>
+                            <option value="Mandarin Chinese">Mandarin Chinese</option>
+                            <option value="Christian Religious Education">Christian Religious Education</option>
+                            <option value="Islamic Religious Education">Islamic Religious Education</option>
+                            <option value="Hindu Religious Education">Hindu Religious Education</option>
+                        </optgroup>
+                        <optgroup label="Senior School - Arts & Sports">
+                            <option value="Sports & Recreation">Sports & Recreation</option>
+                            <option value="Music & Dance">Music & Dance</option>
+                            <option value="Theatre & Film">Theatre & Film</option>
+                            <option value="Fine Arts">Fine Arts</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Assignment Type <span style="color:#ef4444;">*</span></label>
+                    <select id="uploadAssignmentType" required>
+                        <option value="">Select Type</option>
+                        <option value="essay">Essay / Composition</option>
+                        <option value="problem_solving">Problem Solving</option>
+                        <option value="short_answer">Short Answer</option>
+                        <option value="multiple_choice">Multiple Choice</option>
+                        <option value="diagram">Diagram / Drawing</option>
+                        <option value="practical">Practical / Lab Report</option>
+                        <option value="project">Project Work</option>
+                        <option value="research">Research Assignment</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Question</label>
+                    <textarea id="uploadQuestion" rows="2" placeholder="e.g., Calculate the area of a circle with radius 5cm."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Marking Rubric</label>
+                    <textarea id="uploadRubric" rows="3" placeholder="e.g., Correct formula: 3 marks, Correct calculation: 4 marks, Clear working: 3 marks"></textarea>
+                </div>
+
+                <!-- Upload Area -->
+                <div class="upload-area" id="uploadArea">
+                    <span class="icon" id="uploadIcon">📷</span>
+                    <p id="uploadText"><strong>Take a photo</strong> using your camera</p>
+                    <p class="small" id="uploadHint">Tap to open camera or select existing photo</p>
+                    <input type="file" id="fileInput" style="display:none;" />
+                </div>
+
+                <div id="preview"></div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('uploadModal'); resetUploadForm();">Cancel</button>
+                    <button type="submit" class="btn-success"><i class="fas fa-robot"></i> Grade with AI</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== CAMERA OVERLAY ========== -->
+    <!-- ============================================================ -->
+
+    <div class="camera-overlay" id="cameraOverlay" aria-hidden="true">
+        <div class="camera-panel">
+            <div class="camera-header">
+                <h3 id="cameraTitle">📷 Take Photo</h3>
+                <button type="button" class="camera-close" onclick="closeCamera()" aria-label="Close camera">✕</button>
+            </div>
+            <video id="cameraVideo" autoplay playsinline muted></video>
+            <div class="camera-actions">
+                <button type="button" class="btn-secondary" style="color:var(--text-dark);border-color:#cbd5e0;" onclick="switchCamera()"><i class="fas fa-camera-rotate"></i> Switch Camera</button>
+                <button type="button" class="btn-success" onclick="captureCameraPhoto()"><i class="fas fa-camera"></i> Capture Page</button>
+                <button type="button" class="btn-primary" id="finishScanBtn" onclick="finishCameraCapture()" style="display:none;"><i class="fas fa-check"></i> Use Captured Pages</button>
+            </div>
+            <div class="camera-status" id="cameraStatus">Allow camera access when your browser asks.</div>
+            <div class="camera-thumbs" id="cameraThumbs"></div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== CLASS MODAL ========== -->
+    <!-- ============================================================ -->
+
+    <div class="modal-overlay" id="classModal">
+        <div class="modal-content">
+            <h3>➕ Create a Class</h3>
+            <p class="sub">Add a new class to your workspace.</p>
+            <form id="classForm">
+                <div class="form-group"><label>Class Name <span style="color:#ef4444;">*</span></label>
+                    <select id="className" required>
+                        <option value="">Select Grade/Class</option>
+                        <option value="PP1">Pre-Primary 1</option>
+                        <option value="PP2">Pre-Primary 2</option>
+                        <option value="Grade 1">Grade 1</option>
+                        <option value="Grade 2">Grade 2</option>
+                        <option value="Grade 3">Grade 3</option>
+                        <option value="Grade 4">Grade 4</option>
+                        <option value="Grade 5">Grade 5</option>
+                        <option value="Grade 6">Grade 6</option>
+                        <option value="Grade 7">Grade 7</option>
+                        <option value="Grade 8">Grade 8</option>
+                        <option value="Grade 9">Grade 9</option>
+                        <option value="Grade 10">Grade 10</option>
+                        <option value="Grade 11">Grade 11</option>
+                        <option value="Grade 12">Grade 12</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Class Stream (optional)</label><input type="text" id="classStream" placeholder="e.g., A, B, Blue, Red" /></div>
+                <div class="form-group"><label>Subject <span style="color:#ef4444;">*</span></label>
+                    <select id="classSubject" required>
+                        <option value="">Select Subject</option>
+                        <optgroup label="Core Subjects">
+                            <option value="English">English</option>
+                            <option value="Kiswahili">Kiswahili</option>
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="Science">Science</option>
+                            <option value="Social Studies">Social Studies</option>
+                            <option value="Religious Education">Religious Education</option>
+                            <option value="Physical Education">Physical Education</option>
+                            <option value="Life Skills">Life Skills</option>
+                        </optgroup>
+                        <optgroup label="Primary (G1-6)">
+                            <option value="Literacy">Literacy</option>
+                            <option value="English Activities">English Activities</option>
+                            <option value="Kiswahili Activities">Kiswahili Activities</option>
+                            <option value="Mathematical Activities">Mathematical Activities</option>
+                            <option value="Environmental Activities">Environmental Activities</option>
+                            <option value="Hygiene & Nutrition">Hygiene & Nutrition</option>
+                            <option value="Movement & Creative Arts">Movement & Creative Arts</option>
+                            <option value="Science & Technology">Science & Technology</option>
+                            <option value="Creative Arts">Creative Arts</option>
+                            <option value="Physical & Health Education">Physical & Health Education</option>
+                            <option value="Home Science">Home Science</option>
+                            <option value="Agriculture">Agriculture</option>
+                        </optgroup>
+                        <optgroup label="Junior School (G7-9)">
+                            <option value="Integrated Science">Integrated Science</option>
+                            <option value="Pre-Technical Studies">Pre-Technical Studies</option>
+                            <option value="Computer Studies">Computer Studies</option>
+                        </optgroup>
+                        <optgroup label="Senior School (G10-12) - STEM">
+                            <option value="Biology">Biology</option>
+                            <option value="Chemistry">Chemistry</option>
+                            <option value="Physics">Physics</option>
+                            <option value="General Science">General Science</option>
+                            <option value="Agriculture">Agriculture</option>
+                            <option value="Home Science">Home Science</option>
+                            <option value="Computer Studies">Computer Studies</option>
+                            <option value="Aviation">Aviation</option>
+                            <option value="Building Construction">Building Construction</option>
+                            <option value="Electricity">Electricity</option>
+                            <option value="Metalwork">Metalwork</option>
+                            <option value="Power Mechanics">Power Mechanics</option>
+                            <option value="Woodwork">Woodwork</option>
+                            <option value="Media Technology">Media Technology</option>
+                            <option value="Marine & Fisheries Technology">Marine & Fisheries Technology</option>
+                        </optgroup>
+                        <optgroup label="Senior School - Social Sciences">
+                            <option value="History & Citizenship">History & Citizenship</option>
+                            <option value="Geography">Geography</option>
+                            <option value="Business Studies">Business Studies</option>
+                            <option value="Literature in English">Literature in English</option>
+                            <option value="Indigenous Languages">Indigenous Languages</option>
+                            <option value="Fasihi ya Kiswahili">Fasihi ya Kiswahili</option>
+                            <option value="Sign Language">Sign Language</option>
+                            <option value="Arabic">Arabic</option>
+                            <option value="French">French</option>
+                            <option value="German">German</option>
+                            <option value="Mandarin Chinese">Mandarin Chinese</option>
+                            <option value="Christian Religious Education">Christian Religious Education</option>
+                            <option value="Islamic Religious Education">Islamic Religious Education</option>
+                            <option value="Hindu Religious Education">Hindu Religious Education</option>
+                        </optgroup>
+                        <optgroup label="Senior School - Arts & Sports">
+                            <option value="Sports & Recreation">Sports & Recreation</option>
+                            <option value="Music & Dance">Music & Dance</option>
+                            <option value="Theatre & Film">Theatre & Film</option>
+                            <option value="Fine Arts">Fine Arts</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="form-group"><label>Academic Year</label><input type="text" id="classYear" value="2026" /></div>
+                <div class="form-group"><label>Term</label><select id="classTerm"><option value="Term 1">Term 1</option><option value="Term 2" selected>Term 2</option><option value="Term 3">Term 3</option></select></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('classModal')">Cancel</button>
+                    <button type="submit" class="btn-primary"><i class="fas fa-check"></i> Create Class</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== ASSESSMENT MODAL ========== -->
+    <!-- ============================================================ -->
+
+    <div class="modal-overlay" id="assessmentModal">
+        <div class="modal-content">
+            <h3>📝 Create Assessment</h3>
+            <p class="sub">Set up a new assessment for your class.</p>
+            <form id="assessmentForm">
+                <div class="form-group"><label>Assessment Title <span style="color:#ef4444;">*</span></label><input type="text" id="assessmentTitle" placeholder="e.g., Science Quiz 3" required /></div>
+                <div class="form-group"><label>Class <span style="color:#ef4444;">*</span></label><select id="assessmentClass" required><option value="">Select Class</option></select></div>
+                <div class="form-group"><label>Subject <span style="color:#ef4444;">*</span></label>
+                    <select id="assessmentSubject" required>
+                        <option value="">Select Subject</option>
+                        <optgroup label="Core Subjects">
+                            <option value="English">English</option>
+                            <option value="Kiswahili">Kiswahili</option>
+                            <option value="Mathematics">Mathematics</option>
+                            <option value="Science">Science</option>
+                            <option value="Social Studies">Social Studies</option>
+                            <option value="Religious Education">Religious Education</option>
+                            <option value="Physical Education">Physical Education</option>
+                            <option value="Life Skills">Life Skills</option>
+                        </optgroup>
+                        <optgroup label="Primary (G1-6)">
+                            <option value="Literacy">Literacy</option>
+                            <option value="English Activities">English Activities</option>
+                            <option value="Kiswahili Activities">Kiswahili Activities</option>
+                            <option value="Mathematical Activities">Mathematical Activities</option>
+                            <option value="Environmental Activities">Environmental Activities</option>
+                            <option value="Hygiene & Nutrition">Hygiene & Nutrition</option>
+                            <option value="Movement & Creative Arts">Movement & Creative Arts</option>
+                            <option value="Science & Technology">Science & Technology</option>
+                            <option value="Creative Arts">Creative Arts</option>
+                            <option value="Physical & Health Education">Physical & Health Education</option>
+                            <option value="Home Science">Home Science</option>
+                            <option value="Agriculture">Agriculture</option>
+                        </optgroup>
+                        <optgroup label="Junior School (G7-9)">
+                            <option value="Integrated Science">Integrated Science</option>
+                            <option value="Pre-Technical Studies">Pre-Technical Studies</option>
+                            <option value="Computer Studies">Computer Studies</option>
+                        </optgroup>
+                        <optgroup label="Senior School (G10-12) - STEM">
+                            <option value="Biology">Biology</option>
+                            <option value="Chemistry">Chemistry</option>
+                            <option value="Physics">Physics</option>
+                            <option value="General Science">General Science</option>
+                            <option value="Agriculture">Agriculture</option>
+                            <option value="Home Science">Home Science</option>
+                            <option value="Computer Studies">Computer Studies</option>
+                            <option value="Aviation">Aviation</option>
+                            <option value="Building Construction">Building Construction</option>
+                            <option value="Electricity">Electricity</option>
+                            <option value="Metalwork">Metalwork</option>
+                            <option value="Power Mechanics">Power Mechanics</option>
+                            <option value="Woodwork">Woodwork</option>
+                            <option value="Media Technology">Media Technology</option>
+                            <option value="Marine & Fisheries Technology">Marine & Fisheries Technology</option>
+                        </optgroup>
+                        <optgroup label="Senior School - Social Sciences">
+                            <option value="History & Citizenship">History & Citizenship</option>
+                            <option value="Geography">Geography</option>
+                            <option value="Business Studies">Business Studies</option>
+                            <option value="Literature in English">Literature in English</option>
+                            <option value="Indigenous Languages">Indigenous Languages</option>
+                            <option value="Fasihi ya Kiswahili">Fasihi ya Kiswahili</option>
+                            <option value="Sign Language">Sign Language</option>
+                            <option value="Arabic">Arabic</option>
+                            <option value="French">French</option>
+                            <option value="German">German</option>
+                            <option value="Mandarin Chinese">Mandarin Chinese</option>
+                            <option value="Christian Religious Education">Christian Religious Education</option>
+                            <option value="Islamic Religious Education">Islamic Religious Education</option>
+                            <option value="Hindu Religious Education">Hindu Religious Education</option>
+                        </optgroup>
+                        <optgroup label="Senior School - Arts & Sports">
+                            <option value="Sports & Recreation">Sports & Recreation</option>
+                            <option value="Music & Dance">Music & Dance</option>
+                            <option value="Theatre & Film">Theatre & Film</option>
+                            <option value="Fine Arts">Fine Arts</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="form-group"><label>Total Marks <span style="color:#ef4444;">*</span></label><input type="number" id="assessmentTotalMarks" value="20" min="1" required /></div>
+                <div class="form-group"><label>Marking Rubric</label><textarea id="assessmentRubric" rows="3" placeholder="e.g., Correct formula: 3 marks, Correct calculation: 4 marks, Clear working: 3 marks" style="width:100%;padding:0.7rem 1rem;border:2px solid #e2e8f0;border-radius:8px;font-family:inherit;"></textarea></div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="closeModal('assessmentModal')">Cancel</button>
+                    <button type="submit" class="btn-primary"><i class="fas fa-check"></i> Create Assessment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- ========== FOOTER ========== -->
+    <!-- ============================================================ -->
+
+    <footer style="background:#0a241c;padding:2.5rem 6%;text-align:center;border-top:1px solid rgba(212,160,23,0.15);">
+        <div style="display:flex;justify-content:center;gap:2rem;flex-wrap:wrap;margin:0 0 1rem;">
+            <a onclick="showPage('home')" style="color:rgba(247,244,236,0.6);text-decoration:none;font-size:0.85rem;cursor:pointer;">Home</a>
+            <a onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})" style="color:rgba(247,244,236,0.6);text-decoration:none;font-size:0.85rem;cursor:pointer;">How It Works</a>
+            <a onclick="document.getElementById('schools').scrollIntoView({behavior:'smooth'})" style="color:rgba(247,244,236,0.6);text-decoration:none;font-size:0.85rem;cursor:pointer;">Partnerships</a>
+            <a href="mailto:zedricksimiyu1@gmail.com" style="color:var(--gold);text-decoration:none;font-size:0.85rem;">Contact</a>
+        </div>
+        <p style="font-size:0.9rem;color:rgba(247,244,236,0.5);">© 2026 InkSight · Built by <strong>Zedrick Wafula Simiyu</strong><br>Educational Innovation &amp; AI Consultant<br><a href="mailto:zedricksimiyu1@gmail.com" style="color:var(--gold);text-decoration:none;">zedricksimiyu1@gmail.com</a> · 0704 030 046</p>
+    </footer>
+
+    <!-- ============================================================ -->
+    <!-- ========== JAVASCRIPT ========== -->
+    <!-- ============================================================ -->
+
+    <script>
+        // ============================================================
+        // FIREBASE CONFIGURATION
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCe1f7xwQphmyKN_9Y32xwfLxujEigo7BQ",
+            authDomain: "inksight-982a8.firebaseapp.com",
+            projectId: "inksight-982a8",
+            storageBucket: "inksight-982a8.firebasestorage.app",
+            messagingSenderId: "247710690657",
+            appId: "1:247710690657:web:ec218e6e0f6eac39b56920"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ============================================================
+        // GLOBAL STATE
+        // ============================================================
+        let currentUser = null;
+        let currentSchoolId = null;
+        let currentUserRole = 'teacher';
+        let uploadMode = 'individual';
+        let selectedMethod = 'photo';
+        let uploadedFiles = [];
+        let cameraStream = null;
+        let cameraFacingMode = 'environment';
+        let cameraCaptureFiles = [];
+
+        // ============================================================
+        // PAGE NAVIGATION
+        // ============================================================
+        function showPage(page) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById('page-' + page);
+            if (target) target.classList.add('active');
+            document.getElementById('publicNav').style.display = 'flex';
+            document.getElementById('appNav').style.display = 'none';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showAuth(page) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById('page-' + page);
+            if (target) target.classList.add('active');
+            document.getElementById('publicNav').style.display = 'flex';
+            document.getElementById('appNav').style.display = 'none';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showAppPage(page) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById('app-' + page);
+            if (target) target.classList.add('active');
+            document.getElementById('publicNav').style.display = 'none';
+            document.getElementById('appNav').style.display = 'flex';
+
+            document.querySelectorAll('.nav-app-links a').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-app-links a').forEach(el => {
+                if (el.textContent.trim().toLowerCase() === page) {
+                    el.classList.add('active');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            if (page === 'dashboard') loadDashboardData();
+            if (page === 'assessments') loadAssessments();
+        }
+
+        // ============================================================
+        // FAQ TOGGLE
+        // ============================================================
+        function toggleFAQ(button) {
+            button.classList.toggle('active');
+            const answer = button.nextElementSibling;
+            answer.classList.toggle('open');
+            document.querySelectorAll('.faq-question').forEach(btn => {
+                if (btn !== button) {
+                    btn.classList.remove('active');
+                    btn.nextElementSibling.classList.remove('open');
+                }
+            });
+        }
+
+        // ============================================================
+        // ROLE SELECTOR
+        // ============================================================
+        let selectedRole = 'admin';
+
+        function selectRole(role) {
+            selectedRole = role;
+            document.querySelectorAll('.role-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.role === role) btn.classList.add('active');
+            });
+        }
+
+        // ============================================================
+        // MODAL FUNCTIONS
+        // ============================================================
+        function openModal(id) {
+            document.getElementById(id).classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+            document.body.style.overflow = '';
+        }
+
+        document.querySelectorAll('.modal-overlay').forEach(modal => {
+            modal.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.classList.remove('open');
+                    document.body.style.overflow = '';
+                }
+            });
+        });
+
+        // ============================================================
+        // UPLOAD METHODS - IMMEDIATE ACTION!
+        // ============================================================
+        function handleMethodClick(method) {
+            // Update active state
+            document.querySelectorAll('.upload-method-card').forEach(el => el.classList.toggle('active', el.dataset.method === method));
+            selectedMethod = method;
+
+            const fileInput = document.getElementById('fileInput');
+            const uploadIcon = document.getElementById('uploadIcon');
+            const uploadText = document.getElementById('uploadText');
+            const uploadHint = document.getElementById('uploadHint');
+            
+            // Clear previous files
+            fileInput.value = '';
+            uploadedFiles = [];
+            document.getElementById('preview').innerHTML = '';
+
+            // Configure based on method and trigger immediately
+            switch(method) {
+                case 'photo':
+                    uploadIcon.textContent = '📷';
+                    uploadText.innerHTML = '<strong>Taking photo...</strong>';
+                    uploadHint.textContent = 'Opening camera...';
+                    // Try camera first, fallback to file picker
+                    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                        openCamera('photo');
+                    } else {
+                        fileInput.setAttribute('capture', 'environment');
+                        fileInput.setAttribute('accept', 'image/*');
+                        fileInput.click();
+                    }
+                    break;
+
+                case 'upload':
+                    uploadIcon.textContent = '📁';
+                    uploadText.innerHTML = '<strong>Select files...</strong>';
+                    uploadHint.textContent = 'Choose images, PDFs, or documents';
+                    fileInput.removeAttribute('capture');
+                    fileInput.setAttribute('multiple', '');
+                    fileInput.setAttribute('accept', '.jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.txt,.rtf,.odt');
+                    fileInput.click();
+                    break;
+
+                case 'scan':
+                    uploadIcon.textContent = '📚';
+                    uploadText.innerHTML = '<strong>Scanning pages...</strong>';
+                    uploadHint.textContent = 'Capture multiple pages with camera';
+                    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                        openCamera('scan');
+                    } else {
+                        fileInput.removeAttribute('capture');
+                        fileInput.setAttribute('multiple', '');
+                        fileInput.setAttribute('accept', 'image/*');
+                        fileInput.click();
+                    }
+                    break;
+
+                case 'quick':
+                    uploadIcon.textContent = '⚡';
+                    uploadText.innerHTML = '<strong>Quick grading...</strong>';
+                    uploadHint.textContent = 'Select one file for fast grading';
+                    fileInput.removeAttribute('capture');
+                    fileInput.removeAttribute('multiple');
+                    fileInput.setAttribute('accept', '.jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx');
+                    fileInput.click();
+                    break;
+            }
+
+            document.getElementById('uploadArea').style.borderColor = '#4ade80';
+            document.getElementById('uploadArea').style.background = '#f0f7f2';
+        }
+
+        function selectUploadMethod(method) {
+            // Just update UI without triggering action (used for reset)
+            document.querySelectorAll('.upload-method-card').forEach(el => el.classList.toggle('active', el.dataset.method === method));
+            selectedMethod = method;
+        }
+
+        function toggleUploadMode(mode) {
+            uploadMode = mode;
+            document.querySelectorAll('.mode-toggle button').forEach((el,index) => {
+                el.classList.toggle('active', (mode === 'individual' && index === 0) || (mode === 'class' && index === 1));
+            });
+            const individual = mode === 'individual';
+            document.getElementById('individualStudentFields').style.display = individual ? 'block' : 'none';
+            document.getElementById('classStudentFields').style.display = individual ? 'none' : 'block';
+            document.getElementById('uploadStudentName').required = individual;
+            document.getElementById('uploadClass').required = individual;
+            document.getElementById('uploadClassBatch').required = !individual;
+        }
+
+        // ============================================================
+        // CAMERA FUNCTIONS
+        // ============================================================
+        async function openCamera(mode='photo') {
+            const overlay=document.getElementById('cameraOverlay');
+            document.getElementById('cameraTitle').textContent=mode==='scan'?'📚 Scan Pages':'📷 Take Photo';
+            document.getElementById('finishScanBtn').style.display=mode==='scan'?'inline-flex':'none';
+            cameraCaptureFiles=[];
+            renderCameraThumbs();
+            overlay.classList.add('open');
+            try {
+                if(cameraStream) cameraStream.getTracks().forEach(t=>t.stop());
+                cameraStream=await navigator.mediaDevices.getUserMedia({
+                    video:{facingMode:{ideal:cameraFacingMode},width:{ideal:1920},height:{ideal:1080}},audio:false
+                });
+                document.getElementById('cameraVideo').srcObject=cameraStream;
+                document.getElementById('cameraStatus').textContent=mode==='scan'
+                    ? 'Capture each page, then tap "Use Captured Pages".'
+                    : 'Position the page clearly, then tap "Capture Page".';
+            } catch(error) {
+                console.error('Camera access error:',error);
+                document.getElementById('cameraStatus').textContent='Camera unavailable. Using file picker instead.';
+                // Fallback to file picker
+                const fileInput = document.getElementById('fileInput');
+                fileInput.setAttribute('capture', 'environment');
+                fileInput.setAttribute('accept', 'image/*');
+                fileInput.click();
+                closeCamera();
+            }
+        }
+
+        function captureCameraPhoto() {
+            const video=document.getElementById('cameraVideo');
+            if(!video.videoWidth){ alert('Camera is not ready yet. Please wait a moment.'); return; }
+            const canvas=document.createElement('canvas');
+            canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+            canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+            canvas.toBlob(blob=>{
+                if(!blob)return;
+                const file=new File([blob],`inksight-${Date.now()}.jpg`,{type:'image/jpeg'});
+                if(selectedMethod==='scan'){
+                    cameraCaptureFiles.push(file);
+                    renderCameraThumbs();
+                    document.getElementById('cameraStatus').textContent=`${cameraCaptureFiles.length} page(s) captured. Continue or tap "Use Captured Pages".`;
+                }else{
+                    uploadedFiles=[file]; 
+                    renderPreview(); 
+                    updateUploadAreaState(); 
+                    closeCamera();
+                    document.getElementById('uploadText').innerHTML = `<strong>${file.name}</strong> captured`;
+                    document.getElementById('uploadHint').textContent = 'Click to capture more or upload different file';
+                }
+            },'image/jpeg',.92);
+        }
+
+        function finishCameraCapture(){
+            if(!cameraCaptureFiles.length){alert('Capture at least one page first.');return;}
+            uploadedFiles=[...cameraCaptureFiles]; 
+            renderPreview(); 
+            updateUploadAreaState(); 
+            closeCamera();
+            document.getElementById('uploadText').innerHTML = `<strong>${uploadedFiles.length} pages</strong> scanned`;
+            document.getElementById('uploadHint').textContent = 'Click to scan more or upload different files';
+        }
+
+        function renderCameraThumbs(){
+            const container=document.getElementById('cameraThumbs'); container.innerHTML='';
+            cameraCaptureFiles.forEach((file,index)=>{
+                const item=document.createElement('div'); item.className='camera-thumb';
+                const img=document.createElement('img'); img.src=URL.createObjectURL(file); img.alt=`Captured page ${index+1}`;
+                const btn=document.createElement('button'); btn.type='button'; btn.textContent='×';
+                btn.onclick=()=>{cameraCaptureFiles.splice(index,1);renderCameraThumbs();};
+                item.append(img,btn); container.appendChild(item);
+            });
+        }
+
+        async function switchCamera(){
+            cameraFacingMode=cameraFacingMode==='environment'?'user':'environment';
+            await openCamera(selectedMethod==='scan'?'scan':'photo');
+        }
+
+        function closeCamera(){
+            const overlay=document.getElementById('cameraOverlay');
+            if(overlay)overlay.classList.remove('open');
+            if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+        }
+
+        // ============================================================
+        // FILE HANDLING - SUPPORTS MULTIPLE FILE TYPES
+        // ============================================================
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const preview = document.getElementById('preview');
+
+        if (uploadArea && fileInput) {
+            // Click on upload area triggers based on current method
+            uploadArea.addEventListener('click', function(e) {
+                if (e.target.closest('.preview-item')) return;
+                // Re-trigger the method action
+                handleMethodClick(selectedMethod);
+            });
+
+            // Drag and drop support
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    if (selectedMethod === 'quick' && e.dataTransfer.files.length > 1) {
+                        alert('Quick Grade mode only allows one file.');
+                        return;
+                    }
+                    handleFiles(e.dataTransfer.files);
+                }
+            });
+
+            fileInput.addEventListener('change', function() {
+                if (this.files.length > 0) {
+                    if (selectedMethod === 'quick' && this.files.length > 1) {
+                        alert('Quick Grade mode only allows one file.');
+                        this.value = '';
+                        return;
+                    }
+                    handleFiles(this.files);
+                }
+            });
+        }
+
+        function handleFiles(files) {
+            const maxSize = 20 * 1024 * 1024; // 20MB for documents
+            let validFiles = [];
+
+            for (let file of files) {
+                if (file.size > maxSize) {
+                    alert(`File ${file.name} exceeds 20MB limit.`);
+                    continue;
+                }
+                validFiles.push(file);
+            }
+
+            if (selectedMethod === 'quick' && validFiles.length > 1) {
+                alert('Quick Grade mode only allows one file.');
+                validFiles = [validFiles[0]];
+            }
+
+            uploadedFiles = validFiles;
+            renderPreview();
+            updateUploadAreaState();
+            
+            // Update upload area text
+            const uploadText = document.getElementById('uploadText');
+            const uploadHint = document.getElementById('uploadHint');
+            if (uploadedFiles.length === 1) {
+                uploadText.innerHTML = `<strong>${uploadedFiles[0].name}</strong> selected`;
+                uploadHint.textContent = `${(uploadedFiles[0].size / 1024).toFixed(1)} KB • Click to add more`;
+            } else if (uploadedFiles.length > 1) {
+                uploadText.innerHTML = `<strong>${uploadedFiles.length} files</strong> selected`;
+                uploadHint.textContent = `Click to add more files`;
+            }
+        }
+
+        function renderPreview() {
+            preview.innerHTML = '';
+            uploadedFiles.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'preview-item';
+                
+                // Check if image or document
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        item.innerHTML = `
+                            <img src="${e.target.result}" alt="${file.name}" />
+                            <button class="remove-btn" onclick="removeFile(${index})">×</button>
+                            <div class="file-name">${file.name}</div>
+                        `;
+                        preview.appendChild(item);
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    // Document icon
+                    const iconMap = {
+                        'pdf': 'fa-file-pdf',
+                        'doc': 'fa-file-word',
+                        'docx': 'fa-file-word',
+                        'txt': 'fa-file-alt',
+                        'rtf': 'fa-file-alt',
+                        'odt': 'fa-file-alt',
+                        'default': 'fa-file'
+                    };
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    const icon = iconMap[ext] || iconMap.default;
+                    
+                    item.innerHTML = `
+                        <div class="file-icon"><i class="fas ${icon}"></i></div>
+                        <button class="remove-btn" onclick="removeFile(${index})">×</button>
+                        <div class="file-name">${file.name}</div>
+                    `;
+                    preview.appendChild(item);
+                }
+            });
+        }
+
+        function removeFile(index) {
+            uploadedFiles.splice(index, 1);
+            renderPreview();
+            updateUploadAreaState();
+            fileInput.value = '';
+            
+            const uploadText = document.getElementById('uploadText');
+            const uploadHint = document.getElementById('uploadHint');
+            if (uploadedFiles.length === 0) {
+                // Reset to method default message
+                const methodMessages = {
+                    'photo': ['<strong>Take a photo</strong> using your camera', 'Tap to open camera or select existing photo'],
+                    'upload': ['<strong>Click or drag</strong> to upload files', 'Images, PDFs, Word documents supported'],
+                    'scan': ['<strong>Scan pages</strong> with the camera', 'Capture multiple pages one after another'],
+                    'quick': ['<strong>Quick grade</strong> a single student', 'Capture or upload one file for fast grading']
+                };
+                const [text, hint] = methodMessages[selectedMethod] || methodMessages['photo'];
+                uploadText.innerHTML = text;
+                uploadHint.textContent = hint;
+            }
+        }
+
+        function updateUploadAreaState() {
+            const uploadArea = document.getElementById('uploadArea');
+            if (uploadedFiles.length > 0) {
+                uploadArea.style.borderColor = '#4ade80';
+                uploadArea.style.background = '#d1fae5';
+            } else {
+                uploadArea.style.borderColor = '#cbd5e0';
+                uploadArea.style.background = '#faf8f6';
+            }
+        }
+
+        function resetUploadForm() {
+            document.getElementById('uploadForm').reset();
+            uploadedFiles = [];
+            document.getElementById('preview').innerHTML = '';
+            fileInput.value = '';
+            selectUploadMethod('photo');
+            toggleUploadMode('individual');
+            const uploadArea = document.getElementById('uploadArea');
+            uploadArea.style.borderColor = '#cbd5e0';
+            uploadArea.style.background = '#faf8f6';
+            document.getElementById('uploadText').innerHTML = '<strong>Take a photo</strong> using your camera';
+            document.getElementById('uploadHint').textContent = 'Tap to open camera or select existing photo';
+        }
+
+        // ============================================================
+        // POPULATE CLASS DROPDOWNS
+        // ============================================================
+        async function populateClassDropdowns() {
+            const selects=[document.getElementById('uploadClass'),document.getElementById('uploadClassBatch'),document.getElementById('assessmentClass')].filter(Boolean);
+            const fallback=[
+                ['grade_1','Grade 1'],['grade_2','Grade 2'],['grade_3','Grade 3'],['grade_4','Grade 4'],['grade_5','Grade 5'],['grade_6','Grade 6'],
+                ['grade_7','Grade 7'],['grade_8','Grade 8'],['grade_9','Grade 9'],['grade_10','Grade 10'],['grade_11','Grade 11'],['grade_12','Grade 12']
+            ];
+            let classes=[];
+            try{
+                if(currentSchoolId){
+                    const snapshot=await db.collection('classes').where('schoolId','==',currentSchoolId).get();
+                    snapshot.forEach(doc=>classes.push({id:doc.id,...doc.data()}));
+                }
+            }catch(error){console.error('Error loading saved classes:',error);}
+            const options=classes.length?classes.map(c=>[c.id,c.name||'Unnamed Class']):fallback;
+            selects.forEach(select=>{
+                if(!select)return;
+                const current=select.value;
+                select.innerHTML='<option value="">Select Class</option>';
+                options.forEach(([value,label])=>{
+                    const option=document.createElement('option'); option.value=value; option.textContent=label; select.appendChild(option);
+                });
+                if(current && [...select.options].some(o=>o.value===current))select.value=current;
+            });
+            ['uploadClassNote','uploadClassBatchNote'].forEach(id=>{
+                const el=document.getElementById(id); if(el)el.style.display=classes.length?'none':'block';
+            });
+        }
+
+        function populateAssessmentDropdowns() {
+            populateClassDropdowns();
+        }
+
+        // ============================================================
+        // SIGNUP
+        // ============================================================
+        document.getElementById('signupForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const schoolName = document.getElementById('signupSchoolName').value.trim();
+            const schoolType = document.getElementById('signupSchoolType').value;
+            const email = document.getElementById('signupEmail').value.trim();
+            const password = document.getElementById('signupPassword').value;
+            const county = document.getElementById('signupCounty').value;
+            const errorEl = document.getElementById('signupError');
+            const successEl = document.getElementById('signupSuccess');
+            const btn = document.getElementById('signupBtn');
+
+            errorEl.style.display = 'none';
+            successEl.style.display = 'none';
+
+            if (!schoolName || !schoolType || !email || !password) {
+                errorEl.textContent = 'Please fill in all required fields.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            if (password.length < 6) {
+                errorEl.textContent = 'Password must be at least 6 characters.';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Registering...';
+
+            try {
+                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                const user = userCredential.user;
+                await user.updateProfile({ displayName: `Admin - ${schoolName}` });
+                await db.collection('schools').doc(user.uid).set({
+                    schoolName, schoolType, county: county || 'Not specified',
+                    adminEmail: email, adminUid: user.uid,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    plan: 'pilot',
+                    teachers: [],
+                    students: [],
+                    settings: { pilotStart: new Date().toISOString(), pilotEnd: '2026-12-31' }
+                });
+                successEl.innerHTML = `
+                    ✅ <strong>Registration successful!</strong><br>
+                    Your school <strong>"${schoolName}"</strong> has been registered.<br>
+                    You can now log in to your dashboard.
+                    <br><br>
+                    <a href="#" onclick="showAuth('login')" style="color: #d4a017; font-weight: 600;">Click here to log in →</a>
+                `;
+                successEl.style.display = 'block';
+                document.getElementById('signupForm').reset();
+                setTimeout(() => showAuth('login'), 3000);
+            } catch (error) {
+                console.error('Signup error:', error);
+                let message = 'Registration failed. Please try again.';
+                if (error.code === 'auth/email-already-in-use') message = 'This email is already registered.';
+                else if (error.code === 'auth/weak-password') message = 'Password is too weak. Use at least 6 characters.';
+                errorEl.textContent = message;
+                errorEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-rocket"></i> Register School – Start Free Pilot';
+            }
+        });
+
+        // ============================================================
+        // LOGIN
+        // ============================================================
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const errorEl = document.getElementById('loginError');
+            const btn = document.getElementById('loginBtn');
+            errorEl.style.display = 'none';
+            if (!email || !password) {
+                errorEl.textContent = 'Please enter your email and password.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Logging in...';
+            try {
+                const userCredential = await auth.signInWithEmailAndPassword(email, password);
+                const user = userCredential.user;
+                currentUser = user;
+                const schoolDoc = await db.collection('schools').doc(user.uid).get();
+                if (schoolDoc.exists) {
+                    const data = schoolDoc.data();
+                    currentSchoolId = user.uid;
+                    currentUserRole = 'admin';
+                    document.getElementById('userNameDisplay').textContent = 'Admin';
+                    document.getElementById('userAvatar').textContent = 'A';
+                    document.getElementById('greeting').textContent = `Good ${getTimeOfDay()}, Admin 👋`;
+                    document.getElementById('schoolNameDisplay').textContent = `${data.schoolName} • School Workspace`;
+                    showAppPage('dashboard');
+                    loadDashboardData();
+                    const firstLogin = localStorage.getItem('inksight_onboarding_done');
+                    if (!firstLogin) {
+                        document.getElementById('onboarding').style.display = 'block';
+                    }
+                } else {
+                    const teacherQuery = await db.collection('teachers').where('email', '==', email).get();
+                    if (!teacherQuery.empty) {
+                        const teacherData = teacherQuery.docs[0].data();
+                        currentSchoolId = teacherData.schoolId;
+                        currentUserRole = 'teacher';
+                        document.getElementById('userNameDisplay').textContent = teacherData.name || 'Teacher';
+                        document.getElementById('userAvatar').textContent = (teacherData.name || 'T')[0];
+                        document.getElementById('greeting').textContent = `Good ${getTimeOfDay()}, ${teacherData.name || 'Teacher'} 👋`;
+                        const schoolDoc2 = await db.collection('schools').doc(teacherData.schoolId).get();
+                        const schoolName = schoolDoc2.exists ? schoolDoc2.data().schoolName : 'School';
+                        document.getElementById('schoolNameDisplay').textContent = `${schoolName} • Teacher Workspace`;
+                        showAppPage('dashboard');
+                        loadDashboardData();
+                    } else {
+                        errorEl.textContent = 'No account found for this email. Please register your school first.';
+                        errorEl.style.display = 'block';
+                        await auth.signOut();
+                    }
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                let message = 'Login failed. Please check your credentials.';
+                if (error.code === 'auth/user-not-found') message = 'No account found with this email.';
+                else if (error.code === 'auth/wrong-password') message = 'Incorrect password. Please try again.';
+                errorEl.textContent = message;
+                errorEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-arrow-right-to-bracket"></i> Log In';
+            }
+        });
+
+        // ============================================================
+        // LOGOUT
+        // ============================================================
+        function logout() {
+            auth.signOut().then(() => {
+                document.getElementById('publicNav').style.display = 'flex';
+                document.getElementById('appNav').style.display = 'none';
+                showPage('home');
+                currentUser = null;
+                currentSchoolId = null;
+            });
+        }
+
+        // ============================================================
+        // HELPERS
+        // ============================================================
+        function getTimeOfDay() {
+            const hour = new Date().getHours();
+            if (hour < 12) return 'morning';
+            if (hour < 17) return 'afternoon';
+            return 'evening';
+        }
+
+        // ============================================================
+        // DASHBOARD DATA
+        // ============================================================
+        async function loadDashboardData() {
+            if (!currentSchoolId) return;
+            try {
+                const classesSnapshot = await db.collection('classes').where('schoolId','==',currentSchoolId).get();
+                const classes = [];
+                classesSnapshot.forEach(doc => classes.push({ id: doc.id, ...doc.data() }));
+                const learnersSnapshot = await db.collection('learners').where('schoolId','==',currentSchoolId).get();
+                const totalLearners = learnersSnapshot.size;
+                const assessmentsSnapshot = await db.collection('assessments').where('schoolId','==',currentSchoolId).get();
+                const totalAssessments = assessmentsSnapshot.size;
+
+                document.getElementById('statAssessments').textContent = totalAssessments || 0;
+                document.getElementById('statLearners').textContent = totalLearners || 0;
+                document.getElementById('statTime').textContent = totalAssessments > 0 ? `${Math.round(totalAssessments * 0.75)} hrs` : '0 hrs';
+                document.getElementById('statGaps').textContent = classes.length > 0 ? Math.min(classes.length, 3) : 0;
+
+                const attentionContainer = document.getElementById('attentionContainer');
+                if (classes.length === 0) {
+                    attentionContainer.innerHTML = `
+                        <div class="attention-item info">
+                            <div><span class="icon">ℹ️</span><span class="priority">Getting started</span><span class="desc"> — Create your first class to begin assessing learners.</span></div>
+                            <span class="action-link" onclick="openModal('classModal')">Create Class →</span>
+                        </div>
+                    `;
+                } else if (totalAssessments === 0) {
+                    attentionContainer.innerHTML = `
+                        <div class="attention-item warning">
+                            <div><span class="icon">🟡</span><span class="priority">No assessments yet</span><span class="desc"> — Create an assessment for ${classes[0].name || 'your class'}.</span></div>
+                            <span class="action-link" onclick="openModal('assessmentModal'); populateAssessmentDropdowns();">Create Assessment →</span>
+                        </div>
+                    `;
+                } else {
+                    attentionContainer.innerHTML = `
+                        <div class="attention-item info">
+                            <div><span class="icon">✅</span><span class="priority">All caught up!</span><span class="desc"> — You have ${totalAssessments} assessment(s) and ${totalLearners} learner(s).</span></div>
+                            <span class="action-link" onclick="showAppPage('assessments')">View Assessments →</span>
+                        </div>
+                    `;
+                }
+
+                const recentContainer = document.getElementById('recentContainer');
+                let recentHtml = '';
+                if (classes.length > 0) {
+                    recentHtml += `<div class="recent-item"><span class="time">Today</span><span class="activity"><strong>📚 ${classes.length} class(es) created</strong> — ${classes.map(c => c.name).join(', ')}</span></div>`;
+                }
+                if (totalAssessments > 0) {
+                    recentHtml += `<div class="recent-item"><span class="time">Today</span><span class="activity"><strong>📝 ${totalAssessments} assessment(s) created</strong></span></div>`;
+                }
+                if (totalLearners > 0) {
+                    recentHtml += `<div class="recent-item"><span class="time">Today</span><span class="activity"><strong>👨‍🎓 ${totalLearners} learner(s) added</strong></span></div>`;
+                }
+                if (!recentHtml) {
+                    recentHtml = `<div class="recent-item"><span class="time">Just now</span><span class="activity"><strong>Welcome to InkSight!</strong> — Your workspace is ready.</span></div>`;
+                }
+                recentContainer.innerHTML = recentHtml;
+                renderClasses(classes);
+                updateOnboarding(classes, totalLearners, totalAssessments);
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            }
+        }
+
+        function renderClasses(classes, containerId = 'classesContainer') {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            if (classes.length === 0) {
+                container.innerHTML = `
+                    <div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--muted);background:white;border-radius:12px;border:1px solid #e2e8f0;">
+                        <p style="font-size:1.1rem;">👩‍🏫 No classes yet</p>
+                        <p style="font-size:0.9rem;margin-top:0.3rem;">Click "Add Class" to create your first class.</p>
+                    </div>
+                `;
+                return;
+            }
+            container.innerHTML = classes.map(cls => `
+                <div class="class-card">
+                    <h4>${cls.name || 'Unnamed Class'}</h4>
+                    <div class="subject">${cls.subject || 'No subject'} • ${cls.term || 'Term 2'}</div>
+                    <div class="meta">
+                        <span><i class="fas fa-user-graduate"></i> ${cls.learnerCount || 0} Learners</span>
+                        <span><i class="fas fa-file-alt"></i> ${cls.assessmentCount || 0} Assessments</span>
+                        <span><i class="fas fa-chart-line"></i> ${cls.averageScore ? cls.averageScore + '%' : 'N/A'}</span>
+                    </div>
+                    <span class="btn-link" onclick="openModal('uploadModal'); populateClassDropdowns();">Upload Work →</span>
+                    <span class="btn-link" style="margin-left:1rem;" onclick="openModal('assessmentModal'); populateAssessmentDropdowns();">Create Assessment →</span>
+                </div>
+            `).join('');
+        }
+
+        // ============================================================
+        // CLASS FORM
+        // ============================================================
+        document.getElementById('classForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const className = document.getElementById('className').value;
+            const stream = document.getElementById('classStream').value.trim();
+            const subject = document.getElementById('classSubject').value;
+            const year = document.getElementById('classYear').value.trim() || '2026';
+            const term = document.getElementById('classTerm').value;
+            const btn = e.target.querySelector('.btn-primary');
+            if (!className || !subject) {
+                alert('Please fill in all required fields.');
+                return;
+            }
+            const fullName = stream ? `${className} ${stream}` : className;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
+            try {
+                await db.collection('classes').add({
+                    name: fullName,
+                    className: className,
+                    stream: stream,
+                    subject: subject,
+                    year: year,
+                    term: term,
+                    schoolId: currentSchoolId,
+                    learnerCount: 0,
+                    assessmentCount: 0,
+                    averageScore: null,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    createdBy: currentUser ? currentUser.uid : null
+                });
+                closeModal('classModal');
+                document.getElementById('classForm').reset();
+                loadDashboardData();
+                alert('✅ Class created successfully!');
+            } catch (error) {
+                console.error('Error creating class:', error);
+                alert('Error creating class. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Create Class';
+            }
+        });
+
+        // ============================================================
+        // ASSESSMENT FORM
+        // ============================================================
+        document.getElementById('assessmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('assessmentTitle').value.trim();
+            const classId = document.getElementById('assessmentClass').value;
+            const subject = document.getElementById('assessmentSubject').value;
+            const totalMarks = parseInt(document.getElementById('assessmentTotalMarks').value);
+            const rubric = document.getElementById('assessmentRubric').value.trim();
+            const btn = e.target.querySelector('.btn-primary');
+            if (!title || !classId || !subject || !totalMarks) {
+                alert('Please fill in all required fields.');
+                return;
+            }
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating...';
+            try {
+                await db.collection('assessments').add({
+                    title,
+                    classId,
+                    subject,
+                    totalMarks,
+                    rubric: rubric || 'No rubric provided',
+                    schoolId: currentSchoolId,
+                    status: 'draft',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    createdBy: currentUser ? currentUser.uid : null
+                });
+                const classRef = db.collection('classes').doc(classId);
+                await classRef.update({ assessmentCount: firebase.firestore.FieldValue.increment(1) });
+                closeModal('assessmentModal');
+                document.getElementById('assessmentForm').reset();
+                loadDashboardData();
+                alert('✅ Assessment created successfully!');
+            } catch (error) {
+                console.error('Error creating assessment:', error);
+                alert('Error creating assessment. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Create Assessment';
+            }
+        });
+
+        // ============================================================
+        // UPLOAD FORM
+        // ============================================================
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const classId = uploadMode === 'individual' ? document.getElementById('uploadClass').value : document.getElementById('uploadClassBatch').value;
+            const studentName = document.getElementById('uploadStudentName').value.trim();
+            const studentNumber = document.getElementById('uploadStudentNumber').value.trim();
+            const subject = document.getElementById('uploadSubject').value;
+            const assignmentType = document.getElementById('uploadAssignmentType').value;
+            const question = document.getElementById('uploadQuestion').value.trim();
+            const rubric = document.getElementById('uploadRubric').value.trim();
+            const btn = e.target.querySelector('.btn-success');
+
+            if (!classId) {
+                alert('Please select a class.');
+                return;
+            }
+            if (uploadMode === 'individual' && !studentName) {
+                alert('Please enter the student name.');
+                return;
+            }
+            if (!subject) {
+                alert('Please select a subject.');
+                return;
+            }
+            if (!assignmentType) {
+                alert('Please select an assignment type.');
+                return;
+            }
+            if (uploadedFiles.length === 0) {
+                alert('Please upload at least one file.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+            try {
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                const assessmentData = {
+                    classId,
+                    studentName: uploadMode === 'individual' ? studentName : 'Multiple Students',
+                    studentNumber: studentNumber || '',
+                    subject,
+                    assignmentType,
+                    question: question || 'No question provided',
+                    rubric: rubric || 'No rubric provided',
+                    fileCount: uploadedFiles.length,
+                    schoolId: currentSchoolId,
+                    status: 'ai_processing',
+                    uploadedBy: currentUser ? currentUser.uid : null,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                };
+                await db.collection('submissions').add(assessmentData);
+                closeModal('uploadModal');
+                resetUploadForm();
+                alert(`✅ ${uploadedFiles.length} file(s) uploaded successfully! AI is processing...`);
+            } catch (error) {
+                console.error('Upload error:', error);
+                alert('Error uploading work. Please try again.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-robot"></i> Grade with AI';
+            }
+        });
+
+        // ============================================================
+        // ASSESSMENTS LIST
+        // ============================================================
+        async function loadAssessments() {
+            if (!currentSchoolId) return;
+            try {
+                const snapshot = await db.collection('assessments').where('schoolId','==',currentSchoolId).get();
+                const assessments = [];
+                snapshot.forEach(doc => assessments.push({ id: doc.id, ...doc.data() }));
+                const container = document.getElementById('assessmentsContainer');
+                if (assessments.length === 0) {
+                    container.innerHTML = `
+                        <div style="text-align:center;padding:2rem;color:var(--muted);background:white;border-radius:12px;border:1px solid #e2e8f0;">
+                            <p style="font-size:1.1rem;">📝 No assessments yet</p>
+                            <p style="font-size:0.9rem;margin-top:0.3rem;">Create your first assessment to start grading.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                container.innerHTML = assessments.map(a => `
+                    <div style="background:white;border-radius:12px;padding:1.2rem 1.5rem;border:1px solid #e2e8f0;margin-bottom:0.8rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                        <div>
+                            <strong>${a.title}</strong>
+                            <span style="font-size:0.8rem;color:var(--muted);margin-left:0.5rem;">${a.subject} • ${a.totalMarks} marks</span>
+                            <div style="font-size:0.8rem;color:var(--muted);margin-top:0.2rem;">Status: ${a.status || 'draft'}</div>
+                        </div>
+                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                            <button class="btn-primary btn-sm" onclick="openModal('uploadModal'); populateClassDropdowns();"><i class="fas fa-upload"></i> Upload</button>
+                            <button class="btn-primary btn-sm" onclick="alert('Review assessment: ${a.title}')"><i class="fas fa-eye"></i> Review</button>
+                            <button class="btn-secondary btn-sm" style="border-color:#cbd5e0;color:var(--text-dark);background:white;" onclick="alert('Edit assessment: ${a.title}')"><i class="fas fa-edit"></i> Edit</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading assessments:', error);
+            }
+        }
+
+        // ============================================================
+        // ONBOARDING
+        // ============================================================
+        function updateOnboarding(classes, learners, assessments) {
+            const steps = document.querySelectorAll('.onboarding-step');
+            if (steps.length === 0) return;
+            if (classes.length > 0) {
+                steps[1].classList.add('done');
+                steps[1].querySelector('.step-icon').textContent = '✓';
+                steps[1].querySelector('.step-status').textContent = 'Done';
+            }
+            if (learners > 0) {
+                steps[2].classList.add('done');
+                steps[2].querySelector('.step-icon').textContent = '✓';
+                steps[2].querySelector('.step-status').textContent = 'Done';
+            }
+            if (assessments > 0) {
+                steps[3].classList.add('done');
+                steps[3].querySelector('.step-icon').textContent = '✓';
+                steps[3].querySelector('.step-status').textContent = 'Done';
+            }
+            const done = document.querySelectorAll('.onboarding-step.done').length;
+            document.getElementById('onboardingProgress').textContent = done;
+            if (done >= 6) {
+                document.getElementById('onboarding').style.display = 'none';
+                localStorage.setItem('inksight_onboarding_done', 'true');
+            }
+        }
+
+        // ============================================================
+        // AUTH STATE
+        // ============================================================
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                currentUser = user;
+                try {
+                    const schoolDoc = await db.collection('schools').doc(user.uid).get();
+                    if (schoolDoc.exists) {
+                        currentSchoolId = user.uid;
+                        document.getElementById('publicNav').style.display = 'none';
+                        document.getElementById('appNav').style.display = 'flex';
+                        showAppPage('dashboard');
+                        loadDashboardData();
+                    }
+                } catch (e) {
+                    console.log('Auth check:', e);
+                }
+            }
+        });
+
+        // ============================================================
+        // INIT
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            selectUploadMethod('photo');
+            toggleUploadMode('individual');
+        });
+
+        console.log('✅ InkSight Enhanced Platform loaded successfully!');
+        console.log('📝 Upload Methods - Immediate Action:');
+        console.log('   📷 Take Photo - Opens camera immediately');
+        console.log('   📁 Upload File - Opens file picker immediately (supports images, PDFs, Word, etc.)');
+        console.log('   📚 Scan Pages - Opens camera for batch scanning');
+        console.log('   ⚡ Quick Grade - Single file upload for fast grading');
+        console.log('🚀 Ready for teachers to use!');
+    </script>
+
+</body>
+</html>
